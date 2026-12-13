@@ -9,13 +9,13 @@ github.com/go-viper/mapstructure/v2/internal/errors
 # github.com/google/jsonschema-go v0.4.3
 ## explicit; go 1.23.0
 github.com/google/jsonschema-go/jsonschema
-# github.com/gookit/color v1.6.1
+# github.com/gookit/color v1.6.3
 ## explicit; go 1.18
 github.com/gookit/color
 # github.com/inconshreveable/mousetrap v1.1.0
 ## explicit; go 1.18
 github.com/inconshreveable/mousetrap
-# github.com/katbyte/go-kt v0.9.0
+# github.com/katbyte/go-kt v0.9.1
 ## explicit; go 1.27.0
 github.com/katbyte/go-kt/clog
 github.com/katbyte/go-kt/httpc
@@ -34,7 +34,7 @@ github.com/katbyte/go-kt/test/services/arrserver
 github.com/katbyte/go-kt/test/services/newznab
 github.com/katbyte/go-kt/test/services/sabnzbd
 github.com/katbyte/go-kt/version
-# github.com/katbyte/pandorest v0.13.1
+# github.com/katbyte/pandorest v0.13.3
 ## explicit; go 1.27.0
 github.com/katbyte/pandorest
 github.com/katbyte/pandorest/client
@@ -47,7 +47,7 @@ github.com/katbyte/pandorest/importer/workarounds
 github.com/katbyte/pandorest/jsonrpc
 github.com/katbyte/pandorest/openapi
 github.com/katbyte/pandorest/sweep
-# github.com/modelcontextprotocol/go-sdk v1.8.0
+# github.com/modelcontextprotocol/go-sdk v1.9.0
 ## explicit; go 1.25.0
 github.com/modelcontextprotocol/go-sdk/auth
 github.com/modelcontextprotocol/go-sdk/internal/authutil
@@ -132,7 +132,7 @@ go.yaml.in/yaml/v3
 ## explicit; go 1.26.0
 golang.org/x/oauth2
 golang.org/x/oauth2/internal
-# golang.org/x/sync v0.24.0
+# golang.org/x/sync v0.25.0
 ## explicit; go 1.26.0
 golang.org/x/sync/errgroup
 # golang.org/x/sys v0.49.0
@@ -140,7 +140,7 @@ golang.org/x/sync/errgroup
 golang.org/x/sys/cpu
 golang.org/x/sys/unix
 golang.org/x/sys/windows
-# golang.org/x/text v0.43.0
+# golang.org/x/text v0.44.0
 ## explicit; go 1.26.0
 golang.org/x/text/encoding
 golang.org/x/text/encoding/internal
