@@ -31,9 +31,8 @@ func TestConfigNaming(t *testing.T) {
 		AnimeEpisodeFormat: cfg.AnimeEpisodeFormat, SeriesFolderFormat: cfg.SeriesFolderFormat, SeasonFolderFormat: cfg.SeasonFolderFormat,
 		SpecialsFolderFormat: cfg.SpecialsFolderFormat, MultiEpisodeStyle: new(cfg.MultiEpisodeStyle),
 	})).Answer
-	var ex map[string]any
-	if err := unmarshal(examples, &ex); err != nil || ex["singleEpisodeExample"] == nil || ex["seriesFolderExample"] == nil {
-		t.Errorf("GetConfigNamingExamples = %s, %v", examples, err)
+	if examples.SingleEpisodeExample == "" || examples.SeriesFolderExample == "" {
+		t.Errorf("GetConfigNamingExamples = %+v", examples)
 	}
 
 	// with renaming off, Sonarr keeps the names files arrive with and its

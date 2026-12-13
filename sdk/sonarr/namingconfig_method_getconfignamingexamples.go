@@ -4,7 +4,7 @@ package sonarr
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -13,14 +13,31 @@ import (
 )
 
 // GetConfigNamingExamplesResponse is the result of GetConfigNamingExamples.
+//
+// Answer is the GetConfigNamingExamplesAnswer answered, nil when the server answered none (a 204), which
+// Answered tells. The same record is embedded, so res.Answer.Name may be read as
+// res.Name; when nothing was answered the embedded record is a zero one, so that
+// read is empty rather than a panic. Only the method sets the two; a response built
+// by hand sets both or neither.
 type GetConfigNamingExamplesResponse struct {
 	HttpResponse *http.Response
-	Answer       json.RawMessage
+	Answer       *GetConfigNamingExamplesAnswer
+	*GetConfigNamingExamplesAnswer
 }
 
 // Answered reports whether the server answered with a body that was decoded:
 // false for a 204, or a call that failed before one came.
 func (r GetConfigNamingExamplesResponse) Answered() bool { return r.Answer != nil }
+
+// Record is the GetConfigNamingExamplesAnswer answered, as a value to change and write back, or an
+// error when the server answered none.
+func (r GetConfigNamingExamplesResponse) Record() (GetConfigNamingExamplesAnswer, error) {
+	if r.Answer == nil {
+		return GetConfigNamingExamplesAnswer{}, errors.New("no GetConfigNamingExamplesAnswer answered by GetConfigNamingExamples")
+	}
+
+	return *r.Answer, nil
+}
 
 // GetConfigNamingExamplesOptions holds the query and header parameters of GetConfigNamingExamples.
 type GetConfigNamingExamplesOptions struct {
@@ -99,6 +116,7 @@ func (c Client) GetConfigNamingExamples(ctx context.Context, options ...GetConfi
 		option = options[0]
 	}
 
+	result.GetConfigNamingExamplesAnswer = &GetConfigNamingExamplesAnswer{}
 	opts := client.RequestOptions{
 		ExpectedStatusCodes: []int{
 			http.StatusOK,
@@ -123,9 +141,12 @@ func (c Client) GetConfigNamingExamples(ctx context.Context, options ...GetConfi
 		return result, err
 	}
 
-	if err := resp.Unmarshal(&result.Answer); err != nil {
+	var answer GetConfigNamingExamplesAnswer
+	result.Answer = &answer
+	if err := resp.Unmarshal(result.Answer); err != nil {
 		return result, err
 	}
+	result.GetConfigNamingExamplesAnswer = result.Answer
 
 	return result, nil
 }

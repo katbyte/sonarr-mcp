@@ -9,12 +9,38 @@
       "Response": {
         "ContentType": "application/json",
         "Type": {
-          "Type": "RawObject"
+          "Type": "Reference",
+          "ReferenceName": "GetApiAnswer"
         }
       },
       "ExpectedStatusCodes": [
         200
       ]
+    }
+  ],
+  "Models": [
+    {
+      "Name": "GetApiAnswer",
+      "Fields": [
+        {
+          "Name": "Current",
+          "JsonName": "current",
+          "Type": {
+            "Type": "String"
+          }
+        },
+        {
+          "Name": "Deprecated",
+          "JsonName": "deprecated",
+          "Type": {
+            "Type": "List",
+            "NestedItem": {
+              "Type": "Any"
+            }
+          }
+        }
+      ],
+      "Learned": true
     }
   ]
 }

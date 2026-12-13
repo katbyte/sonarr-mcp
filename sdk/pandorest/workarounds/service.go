@@ -20,6 +20,7 @@ import (
 	"github.com/katbyte/pandorest/config"
 	pandorest "github.com/katbyte/pandorest/importer/workarounds"
 	"github.com/katbyte/pandorest/openapi"
+	"github.com/katbyte/pandorest/shapes"
 )
 
 // Service is the name the document, its definitions and every workaround
@@ -60,6 +61,9 @@ var Services = []config.Service{{
 	PreferJSON: true,
 	// a test of every indexer, download client, import list or connection answers 400 with the same list of results when any of them fails
 	ExpectSameShape: true,
+	// the three answers the document leaves untyped are typed from what the live sweep heard, kept in api-defs/sonarr-answers-<version>.json
+	LearnAnswers: true,
+	AnswerRules:  shapes.Rules{},
 }}
 
 // sonarrSettings are Sonarr's settings sections, each one object read with a

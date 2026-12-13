@@ -2,7 +2,6 @@ package tools
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"reflect"
@@ -266,8 +265,8 @@ func registerNamingPreview(r *registry) {
 		Set map[string]any `json:"set,omitempty" jsonschema:"naming settings to try over the current ones, by the names config_get shows for the naming section (standardEpisodeFormat, seriesFolderFormat...); none shows the names the current settings produce"`
 	}
 	type previewOut struct {
-		Settings map[string]any `json:"settings" jsonschema:"the naming settings the examples were made with"`
-		Examples map[string]any `json:"examples" jsonschema:"what Sonarr would name a standard, a daily, an anime and a multi-episode file, a series folder and a season folder, for an example of each"`
+		Settings map[string]any                       `json:"settings" jsonschema:"the naming settings the examples were made with"`
+		Examples sonarr.GetConfigNamingExamplesAnswer `json:"examples" jsonschema:"what Sonarr would name a standard, a daily, an anime and a multi-episode file, a series folder and a season folder, for an example of each"`
 	}
 	add(r, readTool, &mcp.Tool{
 		Name:        "config_naming_preview",
@@ -297,9 +296,9 @@ func registerNamingPreview(r *registry) {
 		if err != nil {
 			return nil, previewOut{}, err
 		}
-		examples := map[string]any{}
-		if err := json.Unmarshal(res.Answer, &examples); err != nil {
-			return nil, previewOut{}, fmt.Errorf("the naming examples are not an object: %w", err)
+		examples, err := res.Record()
+		if err != nil {
+			return nil, previewOut{}, err
 		}
 		delete(shaped, "id")
 

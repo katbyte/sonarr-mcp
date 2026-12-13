@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Breaking
+
+- **In the Go client, three answers have fields.** `GetApi`, `GetConfigNamingExamples` and `GetSystemRoutesDuplicate` answer typed values, where it was raw JSON.
+
 ### Changed
 
 - **The licence is now AGPL-3.0.** Anyone who runs a changed copy for others over a network must share their changes.

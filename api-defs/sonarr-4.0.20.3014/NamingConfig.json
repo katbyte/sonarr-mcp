@@ -154,7 +154,8 @@
       "Response": {
         "ContentType": "application/json",
         "Type": {
-          "Type": "RawObject"
+          "Type": "Reference",
+          "ReferenceName": "GetConfigNamingExamplesAnswer"
         }
       },
       "ExpectedStatusCodes": [
@@ -194,6 +195,68 @@
     }
   ],
   "Models": [
+    {
+      "Name": "GetConfigNamingExamplesAnswer",
+      "Fields": [
+        {
+          "Name": "AnimeEpisodeExample",
+          "JsonName": "animeEpisodeExample",
+          "Type": {
+            "Type": "String"
+          }
+        },
+        {
+          "Name": "AnimeMultiEpisodeExample",
+          "JsonName": "animeMultiEpisodeExample",
+          "Type": {
+            "Type": "String"
+          }
+        },
+        {
+          "Name": "DailyEpisodeExample",
+          "JsonName": "dailyEpisodeExample",
+          "Type": {
+            "Type": "String"
+          }
+        },
+        {
+          "Name": "MultiEpisodeExample",
+          "JsonName": "multiEpisodeExample",
+          "Type": {
+            "Type": "String"
+          }
+        },
+        {
+          "Name": "SeasonFolderExample",
+          "JsonName": "seasonFolderExample",
+          "Type": {
+            "Type": "String"
+          }
+        },
+        {
+          "Name": "SeriesFolderExample",
+          "JsonName": "seriesFolderExample",
+          "Type": {
+            "Type": "String"
+          }
+        },
+        {
+          "Name": "SingleEpisodeExample",
+          "JsonName": "singleEpisodeExample",
+          "Type": {
+            "Type": "String"
+          }
+        },
+        {
+          "Name": "SpecialsFolderExample",
+          "JsonName": "specialsFolderExample",
+          "Type": {
+            "Type": "String"
+          }
+        }
+      ],
+      "Learned": true
+    },
     {
       "Name": "NamingConfigResource",
       "SchemaName": "NamingConfigResource",

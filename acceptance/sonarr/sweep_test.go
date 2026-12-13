@@ -25,7 +25,10 @@ import (
 	"testing"
 
 	"github.com/katbyte/pandorest/client"
+	"github.com/katbyte/pandorest/config"
+	"github.com/katbyte/pandorest/shapes"
 	"github.com/katbyte/pandorest/sweep"
+	"github.com/katbyte/sonarr-mcp/sdk/pandorest/workarounds"
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 )
 
@@ -154,7 +157,19 @@ func TestReadSweep(t *testing.T) {
 	// Strict: a field Sonarr sends that its document does not declare is a
 	// failure, not a value the client drops without a word. A tool that reads
 	// a series and writes it back would otherwise lose it on the way.
-	sweep.Sweep{Definitions: svc, Client: sc, StatusCode: client.StatusCode, Fixtures: sweep.Fixtures{Path: fixtures}, Cases: cases, Strict: true}.Run(t)
+	//
+	// Notes keep the shape of every answer heard, never its values, so the import can type the answers the document leaves untyped.
+	cfg, _ := config.Find(workarounds.Services, workarounds.Service)
+	cfg, err = cfg.In("../..").Resolve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	notes := &shapes.Notes{Rules: cfg.AnswerRules}
+	sweep.Sweep{Definitions: svc, Client: sc, StatusCode: client.StatusCode, Fixtures: sweep.Fixtures{Path: fixtures}, Cases: cases, Strict: true, Notes: notes}.Run(t)
+
+	if err := notes.Save(cfg.Path(cfg.AnswersPath(cfg.Version))); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // sweepMade is what the sweep makes to read back by id.

@@ -4,7 +4,6 @@ package sonarr
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 
 	"github.com/katbyte/pandorest/client"
@@ -13,7 +12,7 @@ import (
 // GetSystemRoutesDuplicateResponse is the result of GetSystemRoutesDuplicate.
 type GetSystemRoutesDuplicateResponse struct {
 	HttpResponse *http.Response
-	Answer       json.RawMessage
+	Answer       map[string][]string
 }
 
 // Answered reports whether the server answered with a body that was decoded:

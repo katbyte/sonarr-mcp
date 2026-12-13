@@ -4,24 +4,42 @@ package sonarr
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/katbyte/pandorest/client"
 )
 
 // GetApiResponse is the result of GetApi.
+//
+// Answer is the GetApiAnswer answered, nil when the server answered none (a 204), which
+// Answered tells. The same record is embedded, so res.Answer.Name may be read as
+// res.Name; when nothing was answered the embedded record is a zero one, so that
+// read is empty rather than a panic. Only the method sets the two; a response built
+// by hand sets both or neither.
 type GetApiResponse struct {
 	HttpResponse *http.Response
-	Answer       json.RawMessage
+	Answer       *GetApiAnswer
+	*GetApiAnswer
 }
 
 // Answered reports whether the server answered with a body that was decoded:
 // false for a 204, or a call that failed before one came.
 func (r GetApiResponse) Answered() bool { return r.Answer != nil }
 
+// Record is the GetApiAnswer answered, as a value to change and write back, or an
+// error when the server answered none.
+func (r GetApiResponse) Record() (GetApiAnswer, error) {
+	if r.Answer == nil {
+		return GetApiAnswer{}, errors.New("no GetApiAnswer answered by GetApi")
+	}
+
+	return *r.Answer, nil
+}
+
 // GetApi calls GET /api.
 func (c Client) GetApi(ctx context.Context) (result GetApiResponse, err error) {
+	result.GetApiAnswer = &GetApiAnswer{}
 	opts := client.RequestOptions{
 		ExpectedStatusCodes: []int{
 			http.StatusOK,
@@ -45,9 +63,12 @@ func (c Client) GetApi(ctx context.Context) (result GetApiResponse, err error) {
 		return result, err
 	}
 
-	if err := resp.Unmarshal(&result.Answer); err != nil {
+	var answer GetApiAnswer
+	result.Answer = &answer
+	if err := resp.Unmarshal(result.Answer); err != nil {
 		return result, err
 	}
+	result.GetApiAnswer = result.Answer
 
 	return result, nil
 }

@@ -29,12 +29,8 @@ func TestSystemStatus(t *testing.T) {
 	}
 
 	// outside /api/v3: the API versions, and the ping a load balancer uses
-	var api struct {
-		Current    string   `json:"current"`
-		Deprecated []string `json:"deprecated"`
-	}
-	if err := unmarshal(must(sc.GetApi(ctx)).Answer, &api); err != nil || api.Current != "v3" {
-		t.Errorf("GetApi = %+v, %v", api, err)
+	if api := must(sc.GetApi(ctx)).Answer; api.Current != "v3" {
+		t.Errorf("GetApi = %+v", api)
 	}
 	if ping := must(sc.GetPing(ctx)).Answer; ping.Status != "OK" {
 		t.Errorf("GetPing = %+v", ping)

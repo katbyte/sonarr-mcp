@@ -13,7 +13,6 @@ package sonarr_test
 
 import (
 	"context"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"net/http"
@@ -596,9 +595,6 @@ func episode(ctx context.Context, t *testing.T, seriesID sonarr.SeriesID, number
 
 // isStatus reports whether err is a Sonarr refusal with the given status.
 func isStatus(err error, code int) bool { return client.StatusCode(err) == code }
-
-// unmarshal decodes a raw JSON answer.
-func unmarshal(raw json.RawMessage, v any) error { return json.Unmarshal(raw, v) }
 
 // day is midnight UTC on a day, as a date the client sends.
 func day(year int, month time.Month, d int) sonarr.Time {
