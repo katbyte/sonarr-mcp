@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **The licence is now AGPL-3.0.** Anyone who runs a changed copy for others over a network must share their changes.
+
 ## 0.4.2 (2026-10-20)
 
 ### Fixed
