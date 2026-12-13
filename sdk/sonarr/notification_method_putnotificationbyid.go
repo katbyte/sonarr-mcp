@@ -33,7 +33,7 @@ func (r PutNotificationByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PutNotificationByIdResponse) Record() (NotificationResource, error) {
 	if r.Answer == nil {
-		return NotificationResource{}, errors.New("PutNotificationById answered no NotificationResource")
+		return NotificationResource{}, errors.New("no NotificationResource answered by PutNotificationById")
 	}
 
 	return *r.Answer, nil
@@ -62,7 +62,7 @@ func (o PutNotificationByIdOptions) ToQuery() *client.QueryParams {
 func (c Client) PutNotificationById(ctx context.Context, id int, input NotificationResource, forceSave ...bool) (result PutNotificationByIdResponse, err error) {
 	var option PutNotificationByIdOptions
 	if len(forceSave) > 1 {
-		return result, fmt.Errorf("PutNotificationById takes one forceSave at most, not %d", len(forceSave))
+		return result, fmt.Errorf("at most one forceSave for PutNotificationById, not %d", len(forceSave))
 	}
 	if len(forceSave) == 1 {
 		option.ForceSave = &forceSave[0]

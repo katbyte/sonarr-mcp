@@ -34,7 +34,7 @@ func (r GetLogResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetLogResponse) Record() (LogResourcePagingResource, error) {
 	if r.Answer == nil {
-		return LogResourcePagingResource{}, errors.New("GetLog answered no LogResourcePagingResource")
+		return LogResourcePagingResource{}, errors.New("no LogResourcePagingResource answered by GetLog")
 	}
 
 	return *r.Answer, nil
@@ -78,7 +78,7 @@ func (o GetLogOptions) ToQuery() *client.QueryParams {
 // GetLog calls GET /api/v3/log.
 func (c Client) GetLog(ctx context.Context, options ...GetLogOptions) (result GetLogResponse, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetLog takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetLog, not %d", len(options))
 	}
 	var option GetLogOptions
 	if len(options) == 1 {
@@ -131,7 +131,7 @@ type GetLogCompleteResult struct {
 // options.PageSize is the page size, client.DefaultPageSize when unset.
 func (c Client) GetLogComplete(ctx context.Context, options ...GetLogOptions) (result GetLogCompleteResult, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetLogComplete takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetLogComplete, not %d", len(options))
 	}
 	var option GetLogOptions
 	if len(options) == 1 {
@@ -185,7 +185,7 @@ func (c Client) GetLogEach(ctx context.Context, options ...GetLogOptions) iter.S
 	return func(yield func(LogResource, error) bool) {
 		var zero LogResource
 		if len(options) > 1 {
-			yield(zero, fmt.Errorf("GetLogEach takes one options struct at most, not %d", len(options)))
+			yield(zero, fmt.Errorf("at most one options struct for GetLogEach, not %d", len(options)))
 			return
 		}
 		var option GetLogOptions

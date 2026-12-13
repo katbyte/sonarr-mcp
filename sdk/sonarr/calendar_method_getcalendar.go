@@ -67,7 +67,7 @@ func (o GetCalendarOptions) ToQuery() *client.QueryParams {
 // GetCalendar calls GET /api/v3/calendar.
 func (c Client) GetCalendar(ctx context.Context, options ...GetCalendarOptions) (result GetCalendarResponse, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetCalendar takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetCalendar, not %d", len(options))
 	}
 	var option GetCalendarOptions
 	if len(options) == 1 {

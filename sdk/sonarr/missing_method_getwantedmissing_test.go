@@ -138,7 +138,11 @@ func TestOperationGetWantedMissingEach(t *testing.T) {
 
 	// stopping after the first result asks for no page more
 	c, starts = pagedServer(t, "page", "records", "totalRecords", "{}", 0, 2)
-	for range c.GetWantedMissingEach(t.Context(), GetWantedMissingOptions{PageSize: new(1)}) {
+	for _, err := range c.GetWantedMissingEach(t.Context(), GetWantedMissingOptions{PageSize: new(1)}) {
+		if err != nil {
+			t.Fatal(err)
+		}
+
 		break
 	}
 	if len(*starts) != 1 {

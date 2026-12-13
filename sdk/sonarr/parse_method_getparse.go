@@ -32,7 +32,7 @@ func (r GetParseResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetParseResponse) Record() (ParseResource, error) {
 	if r.Answer == nil {
-		return ParseResource{}, errors.New("GetParse answered no ParseResource")
+		return ParseResource{}, errors.New("no ParseResource answered by GetParse")
 	}
 
 	return *r.Answer, nil
@@ -64,7 +64,7 @@ func (o GetParseOptions) ToQuery() *client.QueryParams {
 // GetParse calls GET /api/v3/parse.
 func (c Client) GetParse(ctx context.Context, options ...GetParseOptions) (result GetParseResponse, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetParse takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetParse, not %d", len(options))
 	}
 	var option GetParseOptions
 	if len(options) == 1 {

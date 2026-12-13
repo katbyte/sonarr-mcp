@@ -33,7 +33,7 @@ func (r GetTagDetailByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetTagDetailByIdResponse) Record() (TagDetailsResource, error) {
 	if r.Answer == nil {
-		return TagDetailsResource{}, errors.New("GetTagDetailById answered no TagDetailsResource")
+		return TagDetailsResource{}, errors.New("no TagDetailsResource answered by GetTagDetailById")
 	}
 
 	return *r.Answer, nil

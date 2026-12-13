@@ -33,7 +33,7 @@ func (r PutIndexerByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PutIndexerByIdResponse) Record() (IndexerResource, error) {
 	if r.Answer == nil {
-		return IndexerResource{}, errors.New("PutIndexerById answered no IndexerResource")
+		return IndexerResource{}, errors.New("no IndexerResource answered by PutIndexerById")
 	}
 
 	return *r.Answer, nil
@@ -62,7 +62,7 @@ func (o PutIndexerByIdOptions) ToQuery() *client.QueryParams {
 func (c Client) PutIndexerById(ctx context.Context, id int, input IndexerResource, forceSave ...bool) (result PutIndexerByIdResponse, err error) {
 	var option PutIndexerByIdOptions
 	if len(forceSave) > 1 {
-		return result, fmt.Errorf("PutIndexerById takes one forceSave at most, not %d", len(forceSave))
+		return result, fmt.Errorf("at most one forceSave for PutIndexerById, not %d", len(forceSave))
 	}
 	if len(forceSave) == 1 {
 		option.ForceSave = &forceSave[0]

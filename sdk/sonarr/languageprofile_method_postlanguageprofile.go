@@ -31,7 +31,7 @@ func (r PostLanguageProfileResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PostLanguageProfileResponse) Record() (LanguageProfileResource, error) {
 	if r.Answer == nil {
-		return LanguageProfileResource{}, errors.New("PostLanguageProfile answered no LanguageProfileResource")
+		return LanguageProfileResource{}, errors.New("no LanguageProfileResource answered by PostLanguageProfile")
 	}
 
 	return *r.Answer, nil

@@ -31,7 +31,7 @@ func (r GetConfigHostResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetConfigHostResponse) Record() (HostConfigResource, error) {
 	if r.Answer == nil {
-		return HostConfigResource{}, errors.New("GetConfigHost answered no HostConfigResource")
+		return HostConfigResource{}, errors.New("no HostConfigResource answered by GetConfigHost")
 	}
 
 	return *r.Answer, nil

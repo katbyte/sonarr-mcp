@@ -32,7 +32,7 @@ func (r PutConfigUiByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PutConfigUiByIdResponse) Record() (UiConfigResource, error) {
 	if r.Answer == nil {
-		return UiConfigResource{}, errors.New("PutConfigUiById answered no UiConfigResource")
+		return UiConfigResource{}, errors.New("no UiConfigResource answered by PutConfigUiById")
 	}
 
 	return *r.Answer, nil

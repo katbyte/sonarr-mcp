@@ -33,7 +33,7 @@ func (r GetCommandByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetCommandByIdResponse) Record() (CommandResource, error) {
 	if r.Answer == nil {
-		return CommandResource{}, errors.New("GetCommandById answered no CommandResource")
+		return CommandResource{}, errors.New("no CommandResource answered by GetCommandById")
 	}
 
 	return *r.Answer, nil

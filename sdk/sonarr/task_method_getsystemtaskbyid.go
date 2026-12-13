@@ -32,7 +32,7 @@ func (r GetSystemTaskByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetSystemTaskByIdResponse) Record() (TaskResource, error) {
 	if r.Answer == nil {
-		return TaskResource{}, errors.New("GetSystemTaskById answered no TaskResource")
+		return TaskResource{}, errors.New("no TaskResource answered by GetSystemTaskById")
 	}
 
 	return *r.Answer, nil

@@ -31,7 +31,7 @@ func (r GetSystemStatusResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetSystemStatusResponse) Record() (SystemResource, error) {
 	if r.Answer == nil {
-		return SystemResource{}, errors.New("GetSystemStatus answered no SystemResource")
+		return SystemResource{}, errors.New("no SystemResource answered by GetSystemStatus")
 	}
 
 	return *r.Answer, nil

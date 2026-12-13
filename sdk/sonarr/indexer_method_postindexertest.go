@@ -39,7 +39,7 @@ func (o PostIndexerTestOptions) ToQuery() *client.QueryParams {
 func (c Client) PostIndexerTest(ctx context.Context, input IndexerResource, forceTest ...bool) (result PostIndexerTestResponse, err error) {
 	var option PostIndexerTestOptions
 	if len(forceTest) > 1 {
-		return result, fmt.Errorf("PostIndexerTest takes one forceTest at most, not %d", len(forceTest))
+		return result, fmt.Errorf("at most one forceTest for PostIndexerTest, not %d", len(forceTest))
 	}
 	if len(forceTest) == 1 {
 		option.ForceTest = &forceTest[0]

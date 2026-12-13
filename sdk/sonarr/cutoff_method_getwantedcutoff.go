@@ -34,7 +34,7 @@ func (r GetWantedCutoffResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetWantedCutoffResponse) Record() (EpisodeResourcePagingResource, error) {
 	if r.Answer == nil {
-		return EpisodeResourcePagingResource{}, errors.New("GetWantedCutoff answered no EpisodeResourcePagingResource")
+		return EpisodeResourcePagingResource{}, errors.New("no EpisodeResourcePagingResource answered by GetWantedCutoff")
 	}
 
 	return *r.Answer, nil
@@ -90,7 +90,7 @@ func (o GetWantedCutoffOptions) ToQuery() *client.QueryParams {
 // GetWantedCutoff calls GET /api/v3/wanted/cutoff.
 func (c Client) GetWantedCutoff(ctx context.Context, options ...GetWantedCutoffOptions) (result GetWantedCutoffResponse, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetWantedCutoff takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetWantedCutoff, not %d", len(options))
 	}
 	var option GetWantedCutoffOptions
 	if len(options) == 1 {
@@ -143,7 +143,7 @@ type GetWantedCutoffCompleteResult struct {
 // options.PageSize is the page size, client.DefaultPageSize when unset.
 func (c Client) GetWantedCutoffComplete(ctx context.Context, options ...GetWantedCutoffOptions) (result GetWantedCutoffCompleteResult, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetWantedCutoffComplete takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetWantedCutoffComplete, not %d", len(options))
 	}
 	var option GetWantedCutoffOptions
 	if len(options) == 1 {
@@ -197,7 +197,7 @@ func (c Client) GetWantedCutoffEach(ctx context.Context, options ...GetWantedCut
 	return func(yield func(EpisodeResource, error) bool) {
 		var zero EpisodeResource
 		if len(options) > 1 {
-			yield(zero, fmt.Errorf("GetWantedCutoffEach takes one options struct at most, not %d", len(options)))
+			yield(zero, fmt.Errorf("at most one options struct for GetWantedCutoffEach, not %d", len(options)))
 			return
 		}
 		var option GetWantedCutoffOptions

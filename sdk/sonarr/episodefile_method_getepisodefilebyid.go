@@ -33,7 +33,7 @@ func (r GetEpisodeFileByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetEpisodeFileByIdResponse) Record() (EpisodeFileResource, error) {
 	if r.Answer == nil {
-		return EpisodeFileResource{}, errors.New("GetEpisodeFileById answered no EpisodeFileResource")
+		return EpisodeFileResource{}, errors.New("no EpisodeFileResource answered by GetEpisodeFileById")
 	}
 
 	return *r.Answer, nil

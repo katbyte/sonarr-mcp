@@ -32,7 +32,7 @@ func (r PutLanguageProfileByIdResponse) Answered() bool { return r.Answer != nil
 // error when the server answered none.
 func (r PutLanguageProfileByIdResponse) Record() (LanguageProfileResource, error) {
 	if r.Answer == nil {
-		return LanguageProfileResource{}, errors.New("PutLanguageProfileById answered no LanguageProfileResource")
+		return LanguageProfileResource{}, errors.New("no LanguageProfileResource answered by PutLanguageProfileById")
 	}
 
 	return *r.Answer, nil

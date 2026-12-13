@@ -31,7 +31,7 @@ func (r GetQueueStatusResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetQueueStatusResponse) Record() (QueueStatusResource, error) {
 	if r.Answer == nil {
-		return QueueStatusResource{}, errors.New("GetQueueStatus answered no QueueStatusResource")
+		return QueueStatusResource{}, errors.New("no QueueStatusResource answered by GetQueueStatus")
 	}
 
 	return *r.Answer, nil

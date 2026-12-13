@@ -44,7 +44,7 @@ func (o PutEpisodeMonitorOptions) ToQuery() *client.QueryParams {
 func (c Client) PutEpisodeMonitor(ctx context.Context, input EpisodesMonitoredResource, includeImages ...bool) (result PutEpisodeMonitorResponse, err error) {
 	var option PutEpisodeMonitorOptions
 	if len(includeImages) > 1 {
-		return result, fmt.Errorf("PutEpisodeMonitor takes one includeImages at most, not %d", len(includeImages))
+		return result, fmt.Errorf("at most one includeImages for PutEpisodeMonitor, not %d", len(includeImages))
 	}
 	if len(includeImages) == 1 {
 		option.IncludeImages = &includeImages[0]

@@ -34,7 +34,7 @@ func (r GetImportListExclusionPagedResponse) Answered() bool { return r.Answer !
 // error when the server answered none.
 func (r GetImportListExclusionPagedResponse) Record() (ImportListExclusionResourcePagingResource, error) {
 	if r.Answer == nil {
-		return ImportListExclusionResourcePagingResource{}, errors.New("GetImportListExclusionPaged answered no ImportListExclusionResourcePagingResource")
+		return ImportListExclusionResourcePagingResource{}, errors.New("no ImportListExclusionResourcePagingResource answered by GetImportListExclusionPaged")
 	}
 
 	return *r.Answer, nil
@@ -74,7 +74,7 @@ func (o GetImportListExclusionPagedOptions) ToQuery() *client.QueryParams {
 // GetImportListExclusionPaged calls GET /api/v3/importlistexclusion/paged.
 func (c Client) GetImportListExclusionPaged(ctx context.Context, options ...GetImportListExclusionPagedOptions) (result GetImportListExclusionPagedResponse, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetImportListExclusionPaged takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetImportListExclusionPaged, not %d", len(options))
 	}
 	var option GetImportListExclusionPagedOptions
 	if len(options) == 1 {
@@ -127,7 +127,7 @@ type GetImportListExclusionPagedCompleteResult struct {
 // options.PageSize is the page size, client.DefaultPageSize when unset.
 func (c Client) GetImportListExclusionPagedComplete(ctx context.Context, options ...GetImportListExclusionPagedOptions) (result GetImportListExclusionPagedCompleteResult, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetImportListExclusionPagedComplete takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetImportListExclusionPagedComplete, not %d", len(options))
 	}
 	var option GetImportListExclusionPagedOptions
 	if len(options) == 1 {
@@ -181,7 +181,7 @@ func (c Client) GetImportListExclusionPagedEach(ctx context.Context, options ...
 	return func(yield func(ImportListExclusionResource, error) bool) {
 		var zero ImportListExclusionResource
 		if len(options) > 1 {
-			yield(zero, fmt.Errorf("GetImportListExclusionPagedEach takes one options struct at most, not %d", len(options)))
+			yield(zero, fmt.Errorf("at most one options struct for GetImportListExclusionPagedEach, not %d", len(options)))
 			return
 		}
 		var option GetImportListExclusionPagedOptions

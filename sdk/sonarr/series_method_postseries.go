@@ -31,7 +31,7 @@ func (r PostSeriesResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PostSeriesResponse) Record() (SeriesResource, error) {
 	if r.Answer == nil {
-		return SeriesResource{}, errors.New("PostSeries answered no SeriesResource")
+		return SeriesResource{}, errors.New("no SeriesResource answered by PostSeries")
 	}
 
 	return *r.Answer, nil

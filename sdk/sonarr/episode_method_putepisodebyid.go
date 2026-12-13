@@ -33,7 +33,7 @@ func (r PutEpisodeByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PutEpisodeByIdResponse) Record() (EpisodeResource, error) {
 	if r.Answer == nil {
-		return EpisodeResource{}, errors.New("PutEpisodeById answered no EpisodeResource")
+		return EpisodeResource{}, errors.New("no EpisodeResource answered by PutEpisodeById")
 	}
 
 	return *r.Answer, nil

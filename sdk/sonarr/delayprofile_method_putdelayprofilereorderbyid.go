@@ -44,7 +44,7 @@ func (o PutDelayProfileReorderByIdOptions) ToQuery() *client.QueryParams {
 func (c Client) PutDelayProfileReorderById(ctx context.Context, id int, after ...int) (result PutDelayProfileReorderByIdResponse, err error) {
 	var option PutDelayProfileReorderByIdOptions
 	if len(after) > 1 {
-		return result, fmt.Errorf("PutDelayProfileReorderById takes one after at most, not %d", len(after))
+		return result, fmt.Errorf("at most one after for PutDelayProfileReorderById, not %d", len(after))
 	}
 	if len(after) == 1 {
 		option.After = &after[0]

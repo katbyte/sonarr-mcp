@@ -31,7 +31,7 @@ func (r GetLanguageProfileSchemaResponse) Answered() bool { return r.Answer != n
 // error when the server answered none.
 func (r GetLanguageProfileSchemaResponse) Record() (LanguageProfileResource, error) {
 	if r.Answer == nil {
-		return LanguageProfileResource{}, errors.New("GetLanguageProfileSchema answered no LanguageProfileResource")
+		return LanguageProfileResource{}, errors.New("no LanguageProfileResource answered by GetLanguageProfileSchema")
 	}
 
 	return *r.Answer, nil

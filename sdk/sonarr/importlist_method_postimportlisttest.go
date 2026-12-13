@@ -39,7 +39,7 @@ func (o PostImportListTestOptions) ToQuery() *client.QueryParams {
 func (c Client) PostImportListTest(ctx context.Context, input ImportListResource, forceTest ...bool) (result PostImportListTestResponse, err error) {
 	var option PostImportListTestOptions
 	if len(forceTest) > 1 {
-		return result, fmt.Errorf("PostImportListTest takes one forceTest at most, not %d", len(forceTest))
+		return result, fmt.Errorf("at most one forceTest for PostImportListTest, not %d", len(forceTest))
 	}
 	if len(forceTest) == 1 {
 		option.ForceTest = &forceTest[0]

@@ -32,7 +32,7 @@ func (r BackupResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r BackupResponse) Record() (CommandResource, error) {
 	if r.Answer == nil {
-		return CommandResource{}, errors.New("Backup answered no CommandResource")
+		return CommandResource{}, errors.New("no CommandResource answered by Backup")
 	}
 
 	return *r.Answer, nil
@@ -88,7 +88,7 @@ func (c Client) BackupAndWait(ctx context.Context, input BackupCommand, wait tim
 		return result, err
 	}
 	if queued.Answer == nil {
-		return result, errors.New("Backup answered no command to wait for")
+		return result, errors.New("no command to wait for answered by Backup")
 	}
 
 	return c.WaitForCommand(ctx, queued.Answer.Id, wait)

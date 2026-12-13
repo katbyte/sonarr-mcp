@@ -33,7 +33,7 @@ func (r PostImportListResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PostImportListResponse) Record() (ImportListResource, error) {
 	if r.Answer == nil {
-		return ImportListResource{}, errors.New("PostImportList answered no ImportListResource")
+		return ImportListResource{}, errors.New("no ImportListResource answered by PostImportList")
 	}
 
 	return *r.Answer, nil
@@ -62,7 +62,7 @@ func (o PostImportListOptions) ToQuery() *client.QueryParams {
 func (c Client) PostImportList(ctx context.Context, input ImportListResource, forceSave ...bool) (result PostImportListResponse, err error) {
 	var option PostImportListOptions
 	if len(forceSave) > 1 {
-		return result, fmt.Errorf("PostImportList takes one forceSave at most, not %d", len(forceSave))
+		return result, fmt.Errorf("at most one forceSave for PostImportList, not %d", len(forceSave))
 	}
 	if len(forceSave) == 1 {
 		option.ForceSave = &forceSave[0]

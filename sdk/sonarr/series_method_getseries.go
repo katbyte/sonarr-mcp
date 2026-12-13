@@ -47,7 +47,7 @@ func (o GetSeriesOptions) ToQuery() *client.QueryParams {
 // GetSeries calls GET /api/v3/series.
 func (c Client) GetSeries(ctx context.Context, options ...GetSeriesOptions) (result GetSeriesResponse, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetSeries takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetSeries, not %d", len(options))
 	}
 	var option GetSeriesOptions
 	if len(options) == 1 {

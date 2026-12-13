@@ -32,7 +32,7 @@ func (r GetRootFolderByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetRootFolderByIdResponse) Record() (RootFolderResource, error) {
 	if r.Answer == nil {
-		return RootFolderResource{}, errors.New("GetRootFolderById answered no RootFolderResource")
+		return RootFolderResource{}, errors.New("no RootFolderResource answered by GetRootFolderById")
 	}
 
 	return *r.Answer, nil

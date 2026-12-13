@@ -32,7 +32,7 @@ func (r RenameFilesResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r RenameFilesResponse) Record() (CommandResource, error) {
 	if r.Answer == nil {
-		return CommandResource{}, errors.New("RenameFiles answered no CommandResource")
+		return CommandResource{}, errors.New("no CommandResource answered by RenameFiles")
 	}
 
 	return *r.Answer, nil
@@ -88,7 +88,7 @@ func (c Client) RenameFilesAndWait(ctx context.Context, input RenameFilesCommand
 		return result, err
 	}
 	if queued.Answer == nil {
-		return result, errors.New("RenameFiles answered no command to wait for")
+		return result, errors.New("no command to wait for answered by RenameFiles")
 	}
 
 	return c.WaitForCommand(ctx, queued.Answer.Id, wait)

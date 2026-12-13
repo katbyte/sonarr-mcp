@@ -32,7 +32,7 @@ func (r GetLanguageByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetLanguageByIdResponse) Record() (LanguageResource, error) {
 	if r.Answer == nil {
-		return LanguageResource{}, errors.New("GetLanguageById answered no LanguageResource")
+		return LanguageResource{}, errors.New("no LanguageResource answered by GetLanguageById")
 	}
 
 	return *r.Answer, nil

@@ -33,7 +33,7 @@ func (r PostNotificationResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PostNotificationResponse) Record() (NotificationResource, error) {
 	if r.Answer == nil {
-		return NotificationResource{}, errors.New("PostNotification answered no NotificationResource")
+		return NotificationResource{}, errors.New("no NotificationResource answered by PostNotification")
 	}
 
 	return *r.Answer, nil
@@ -62,7 +62,7 @@ func (o PostNotificationOptions) ToQuery() *client.QueryParams {
 func (c Client) PostNotification(ctx context.Context, input NotificationResource, forceSave ...bool) (result PostNotificationResponse, err error) {
 	var option PostNotificationOptions
 	if len(forceSave) > 1 {
-		return result, fmt.Errorf("PostNotification takes one forceSave at most, not %d", len(forceSave))
+		return result, fmt.Errorf("at most one forceSave for PostNotification, not %d", len(forceSave))
 	}
 	if len(forceSave) == 1 {
 		option.ForceSave = &forceSave[0]

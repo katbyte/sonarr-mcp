@@ -34,7 +34,7 @@ func (r GetQueueResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetQueueResponse) Record() (QueueResourcePagingResource, error) {
 	if r.Answer == nil {
-		return QueueResourcePagingResource{}, errors.New("GetQueue answered no QueueResourcePagingResource")
+		return QueueResourcePagingResource{}, errors.New("no QueueResourcePagingResource answered by GetQueue")
 	}
 
 	return *r.Answer, nil
@@ -106,7 +106,7 @@ func (o GetQueueOptions) ToQuery() *client.QueryParams {
 // GetQueue calls GET /api/v3/queue.
 func (c Client) GetQueue(ctx context.Context, options ...GetQueueOptions) (result GetQueueResponse, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetQueue takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetQueue, not %d", len(options))
 	}
 	var option GetQueueOptions
 	if len(options) == 1 {
@@ -159,7 +159,7 @@ type GetQueueCompleteResult struct {
 // options.PageSize is the page size, client.DefaultPageSize when unset.
 func (c Client) GetQueueComplete(ctx context.Context, options ...GetQueueOptions) (result GetQueueCompleteResult, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetQueueComplete takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetQueueComplete, not %d", len(options))
 	}
 	var option GetQueueOptions
 	if len(options) == 1 {
@@ -213,7 +213,7 @@ func (c Client) GetQueueEach(ctx context.Context, options ...GetQueueOptions) it
 	return func(yield func(QueueResource, error) bool) {
 		var zero QueueResource
 		if len(options) > 1 {
-			yield(zero, fmt.Errorf("GetQueueEach takes one options struct at most, not %d", len(options)))
+			yield(zero, fmt.Errorf("at most one options struct for GetQueueEach, not %d", len(options)))
 			return
 		}
 		var option GetQueueOptions

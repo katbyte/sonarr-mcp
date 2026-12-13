@@ -31,7 +31,7 @@ func (r GetConfigDownloadClientResponse) Answered() bool { return r.Answer != ni
 // error when the server answered none.
 func (r GetConfigDownloadClientResponse) Record() (DownloadClientConfigResource, error) {
 	if r.Answer == nil {
-		return DownloadClientConfigResource{}, errors.New("GetConfigDownloadClient answered no DownloadClientConfigResource")
+		return DownloadClientConfigResource{}, errors.New("no DownloadClientConfigResource answered by GetConfigDownloadClient")
 	}
 
 	return *r.Answer, nil

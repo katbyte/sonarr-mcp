@@ -32,7 +32,7 @@ func (r PutRemotePathMappingByIdResponse) Answered() bool { return r.Answer != n
 // error when the server answered none.
 func (r PutRemotePathMappingByIdResponse) Record() (RemotePathMappingResource, error) {
 	if r.Answer == nil {
-		return RemotePathMappingResource{}, errors.New("PutRemotePathMappingById answered no RemotePathMappingResource")
+		return RemotePathMappingResource{}, errors.New("no RemotePathMappingResource answered by PutRemotePathMappingById")
 	}
 
 	return *r.Answer, nil

@@ -47,7 +47,7 @@ func (o GetEpisodeFileOptions) ToQuery() *client.QueryParams {
 // GetEpisodeFile calls GET /api/v3/episodefile.
 func (c Client) GetEpisodeFile(ctx context.Context, options ...GetEpisodeFileOptions) (result GetEpisodeFileResponse, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetEpisodeFile takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetEpisodeFile, not %d", len(options))
 	}
 	var option GetEpisodeFileOptions
 	if len(options) == 1 {

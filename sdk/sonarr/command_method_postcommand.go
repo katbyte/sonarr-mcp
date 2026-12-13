@@ -36,7 +36,7 @@ func (r PostCommandResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PostCommandResponse) Record() (CommandResource, error) {
 	if r.Answer == nil {
-		return CommandResource{}, errors.New("PostCommand answered no CommandResource")
+		return CommandResource{}, errors.New("no CommandResource answered by PostCommand")
 	}
 
 	return *r.Answer, nil

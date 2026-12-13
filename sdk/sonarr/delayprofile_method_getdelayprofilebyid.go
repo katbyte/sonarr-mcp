@@ -32,7 +32,7 @@ func (r GetDelayProfileByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetDelayProfileByIdResponse) Record() (DelayProfileResource, error) {
 	if r.Answer == nil {
-		return DelayProfileResource{}, errors.New("GetDelayProfileById answered no DelayProfileResource")
+		return DelayProfileResource{}, errors.New("no DelayProfileResource answered by GetDelayProfileById")
 	}
 
 	return *r.Answer, nil

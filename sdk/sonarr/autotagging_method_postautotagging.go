@@ -31,7 +31,7 @@ func (r PostAutoTaggingResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PostAutoTaggingResponse) Record() (AutoTaggingResource, error) {
 	if r.Answer == nil {
-		return AutoTaggingResource{}, errors.New("PostAutoTagging answered no AutoTaggingResource")
+		return AutoTaggingResource{}, errors.New("no AutoTaggingResource answered by PostAutoTagging")
 	}
 
 	return *r.Answer, nil

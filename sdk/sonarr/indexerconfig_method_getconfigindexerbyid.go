@@ -32,7 +32,7 @@ func (r GetConfigIndexerByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetConfigIndexerByIdResponse) Record() (IndexerConfigResource, error) {
 	if r.Answer == nil {
-		return IndexerConfigResource{}, errors.New("GetConfigIndexerById answered no IndexerConfigResource")
+		return IndexerConfigResource{}, errors.New("no IndexerConfigResource answered by GetConfigIndexerById")
 	}
 
 	return *r.Answer, nil

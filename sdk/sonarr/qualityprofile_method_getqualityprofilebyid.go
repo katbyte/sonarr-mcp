@@ -33,7 +33,7 @@ func (r GetQualityProfileByIdResponse) Answered() bool { return r.Answer != nil 
 // error when the server answered none.
 func (r GetQualityProfileByIdResponse) Record() (QualityProfileResource, error) {
 	if r.Answer == nil {
-		return QualityProfileResource{}, errors.New("GetQualityProfileById answered no QualityProfileResource")
+		return QualityProfileResource{}, errors.New("no QualityProfileResource answered by GetQualityProfileById")
 	}
 
 	return *r.Answer, nil

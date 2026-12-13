@@ -31,7 +31,7 @@ func (r GetConfigImportListResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetConfigImportListResponse) Record() (ImportListConfigResource, error) {
 	if r.Answer == nil {
-		return ImportListConfigResource{}, errors.New("GetConfigImportList answered no ImportListConfigResource")
+		return ImportListConfigResource{}, errors.New("no ImportListConfigResource answered by GetConfigImportList")
 	}
 
 	return *r.Answer, nil

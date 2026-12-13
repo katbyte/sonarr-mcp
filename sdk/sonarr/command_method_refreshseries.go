@@ -32,7 +32,7 @@ func (r RefreshSeriesResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r RefreshSeriesResponse) Record() (CommandResource, error) {
 	if r.Answer == nil {
-		return CommandResource{}, errors.New("RefreshSeries answered no CommandResource")
+		return CommandResource{}, errors.New("no CommandResource answered by RefreshSeries")
 	}
 
 	return *r.Answer, nil
@@ -88,7 +88,7 @@ func (c Client) RefreshSeriesAndWait(ctx context.Context, input RefreshSeriesCom
 		return result, err
 	}
 	if queued.Answer == nil {
-		return result, errors.New("RefreshSeries answered no command to wait for")
+		return result, errors.New("no command to wait for answered by RefreshSeries")
 	}
 
 	return c.WaitForCommand(ctx, queued.Answer.Id, wait)

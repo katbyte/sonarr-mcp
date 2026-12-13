@@ -33,7 +33,7 @@ func (r GetSeriesByIdFolderResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetSeriesByIdFolderResponse) Record() (SeriesFolderResource, error) {
 	if r.Answer == nil {
-		return SeriesFolderResource{}, errors.New("GetSeriesByIdFolder answered no SeriesFolderResource")
+		return SeriesFolderResource{}, errors.New("no SeriesFolderResource answered by GetSeriesByIdFolder")
 	}
 
 	return *r.Answer, nil

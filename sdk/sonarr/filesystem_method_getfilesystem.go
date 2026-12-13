@@ -33,7 +33,7 @@ func (r GetFileSystemResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetFileSystemResponse) Record() (FileSystemResource, error) {
 	if r.Answer == nil {
-		return FileSystemResource{}, errors.New("GetFileSystem answered no FileSystemResource")
+		return FileSystemResource{}, errors.New("no FileSystemResource answered by GetFileSystem")
 	}
 
 	return *r.Answer, nil
@@ -69,7 +69,7 @@ func (o GetFileSystemOptions) ToQuery() *client.QueryParams {
 // GetFileSystem calls GET /api/v3/filesystem.
 func (c Client) GetFileSystem(ctx context.Context, options ...GetFileSystemOptions) (result GetFileSystemResponse, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetFileSystem takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetFileSystem, not %d", len(options))
 	}
 	var option GetFileSystemOptions
 	if len(options) == 1 {

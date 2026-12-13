@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/katbyte/go-kt/mcp/acctest"
 	mcpregistry "github.com/katbyte/go-kt/mcp/registry"
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -178,7 +179,7 @@ func callTool(t *testing.T, cs *mcp.ClientSession, name string, args map[string]
 		}
 		return nil, strings.Join(msgs, "; ")
 	}
-	out, ok := res.StructuredContent.(map[string]any)
+	out, ok := acctest.Answer(res.StructuredContent)
 	if !ok {
 		t.Fatalf("%s: structured content is %T", name, res.StructuredContent)
 	}

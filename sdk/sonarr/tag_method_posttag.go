@@ -31,7 +31,7 @@ func (r PostTagResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PostTagResponse) Record() (TagResource, error) {
 	if r.Answer == nil {
-		return TagResource{}, errors.New("PostTag answered no TagResource")
+		return TagResource{}, errors.New("no TagResource answered by PostTag")
 	}
 
 	return *r.Answer, nil

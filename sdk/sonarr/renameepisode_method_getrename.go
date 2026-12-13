@@ -47,7 +47,7 @@ func (o GetRenameOptions) ToQuery() *client.QueryParams {
 // GetRename calls GET /api/v3/rename.
 func (c Client) GetRename(ctx context.Context, options ...GetRenameOptions) (result GetRenameResponse, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetRename takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetRename, not %d", len(options))
 	}
 	var option GetRenameOptions
 	if len(options) == 1 {

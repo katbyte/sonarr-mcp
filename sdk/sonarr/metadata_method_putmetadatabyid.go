@@ -33,7 +33,7 @@ func (r PutMetadataByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PutMetadataByIdResponse) Record() (MetadataResource, error) {
 	if r.Answer == nil {
-		return MetadataResource{}, errors.New("PutMetadataById answered no MetadataResource")
+		return MetadataResource{}, errors.New("no MetadataResource answered by PutMetadataById")
 	}
 
 	return *r.Answer, nil
@@ -62,7 +62,7 @@ func (o PutMetadataByIdOptions) ToQuery() *client.QueryParams {
 func (c Client) PutMetadataById(ctx context.Context, id int, input MetadataResource, forceSave ...bool) (result PutMetadataByIdResponse, err error) {
 	var option PutMetadataByIdOptions
 	if len(forceSave) > 1 {
-		return result, fmt.Errorf("PutMetadataById takes one forceSave at most, not %d", len(forceSave))
+		return result, fmt.Errorf("at most one forceSave for PutMetadataById, not %d", len(forceSave))
 	}
 	if len(forceSave) == 1 {
 		option.ForceSave = &forceSave[0]

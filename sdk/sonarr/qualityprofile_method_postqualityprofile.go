@@ -31,7 +31,7 @@ func (r PostQualityProfileResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PostQualityProfileResponse) Record() (QualityProfileResource, error) {
 	if r.Answer == nil {
-		return QualityProfileResource{}, errors.New("PostQualityProfile answered no QualityProfileResource")
+		return QualityProfileResource{}, errors.New("no QualityProfileResource answered by PostQualityProfile")
 	}
 
 	return *r.Answer, nil

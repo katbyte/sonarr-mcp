@@ -32,7 +32,7 @@ func (r RefreshMonitoredDownloadsResponse) Answered() bool { return r.Answer != 
 // error when the server answered none.
 func (r RefreshMonitoredDownloadsResponse) Record() (CommandResource, error) {
 	if r.Answer == nil {
-		return CommandResource{}, errors.New("RefreshMonitoredDownloads answered no CommandResource")
+		return CommandResource{}, errors.New("no CommandResource answered by RefreshMonitoredDownloads")
 	}
 
 	return *r.Answer, nil
@@ -88,7 +88,7 @@ func (c Client) RefreshMonitoredDownloadsAndWait(ctx context.Context, input Refr
 		return result, err
 	}
 	if queued.Answer == nil {
-		return result, errors.New("RefreshMonitoredDownloads answered no command to wait for")
+		return result, errors.New("no command to wait for answered by RefreshMonitoredDownloads")
 	}
 
 	return c.WaitForCommand(ctx, queued.Answer.Id, wait)

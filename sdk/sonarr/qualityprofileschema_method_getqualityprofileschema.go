@@ -31,7 +31,7 @@ func (r GetQualityProfileSchemaResponse) Answered() bool { return r.Answer != ni
 // error when the server answered none.
 func (r GetQualityProfileSchemaResponse) Record() (QualityProfileResource, error) {
 	if r.Answer == nil {
-		return QualityProfileResource{}, errors.New("GetQualityProfileSchema answered no QualityProfileResource")
+		return QualityProfileResource{}, errors.New("no QualityProfileResource answered by GetQualityProfileSchema")
 	}
 
 	return *r.Answer, nil

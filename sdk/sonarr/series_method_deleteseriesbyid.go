@@ -43,7 +43,7 @@ func (o DeleteSeriesByIdOptions) ToQuery() *client.QueryParams {
 // DeleteSeriesById calls DELETE /api/v3/series/{id}.
 func (c Client) DeleteSeriesById(ctx context.Context, id SeriesID, options ...DeleteSeriesByIdOptions) (result DeleteSeriesByIdResponse, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("DeleteSeriesById takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for DeleteSeriesById, not %d", len(options))
 	}
 	var option DeleteSeriesByIdOptions
 	if len(options) == 1 {

@@ -32,7 +32,7 @@ func (r PutCustomFormatByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PutCustomFormatByIdResponse) Record() (CustomFormatResource, error) {
 	if r.Answer == nil {
-		return CustomFormatResource{}, errors.New("PutCustomFormatById answered no CustomFormatResource")
+		return CustomFormatResource{}, errors.New("no CustomFormatResource answered by PutCustomFormatById")
 	}
 
 	return *r.Answer, nil

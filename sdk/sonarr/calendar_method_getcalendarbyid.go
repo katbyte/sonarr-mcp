@@ -33,7 +33,7 @@ func (r GetCalendarByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetCalendarByIdResponse) Record() (EpisodeResource, error) {
 	if r.Answer == nil {
-		return EpisodeResource{}, errors.New("GetCalendarById answered no EpisodeResource")
+		return EpisodeResource{}, errors.New("no EpisodeResource answered by GetCalendarById")
 	}
 
 	return *r.Answer, nil

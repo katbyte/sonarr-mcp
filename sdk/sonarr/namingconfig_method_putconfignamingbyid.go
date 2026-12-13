@@ -32,7 +32,7 @@ func (r PutConfigNamingByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PutConfigNamingByIdResponse) Record() (NamingConfigResource, error) {
 	if r.Answer == nil {
-		return NamingConfigResource{}, errors.New("PutConfigNamingById answered no NamingConfigResource")
+		return NamingConfigResource{}, errors.New("no NamingConfigResource answered by PutConfigNamingById")
 	}
 
 	return *r.Answer, nil

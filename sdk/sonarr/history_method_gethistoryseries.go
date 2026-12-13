@@ -59,7 +59,7 @@ func (o GetHistorySeriesOptions) ToQuery() *client.QueryParams {
 // GetHistorySeries calls GET /api/v3/history/series.
 func (c Client) GetHistorySeries(ctx context.Context, options ...GetHistorySeriesOptions) (result GetHistorySeriesResponse, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetHistorySeries takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetHistorySeries, not %d", len(options))
 	}
 	var option GetHistorySeriesOptions
 	if len(options) == 1 {

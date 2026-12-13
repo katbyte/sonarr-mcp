@@ -32,7 +32,7 @@ func (r GetDownloadClientByIdResponse) Answered() bool { return r.Answer != nil 
 // error when the server answered none.
 func (r GetDownloadClientByIdResponse) Record() (DownloadClientResource, error) {
 	if r.Answer == nil {
-		return DownloadClientResource{}, errors.New("GetDownloadClientById answered no DownloadClientResource")
+		return DownloadClientResource{}, errors.New("no DownloadClientResource answered by GetDownloadClientById")
 	}
 
 	return *r.Answer, nil

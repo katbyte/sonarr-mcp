@@ -34,7 +34,7 @@ func (r GetSeriesByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetSeriesByIdResponse) Record() (SeriesResource, error) {
 	if r.Answer == nil {
-		return SeriesResource{}, errors.New("GetSeriesById answered no SeriesResource")
+		return SeriesResource{}, errors.New("no SeriesResource answered by GetSeriesById")
 	}
 
 	return *r.Answer, nil
@@ -63,7 +63,7 @@ func (o GetSeriesByIdOptions) ToQuery() *client.QueryParams {
 func (c Client) GetSeriesById(ctx context.Context, id SeriesID, includeSeasonImages ...bool) (result GetSeriesByIdResponse, err error) {
 	var option GetSeriesByIdOptions
 	if len(includeSeasonImages) > 1 {
-		return result, fmt.Errorf("GetSeriesById takes one includeSeasonImages at most, not %d", len(includeSeasonImages))
+		return result, fmt.Errorf("at most one includeSeasonImages for GetSeriesById, not %d", len(includeSeasonImages))
 	}
 	if len(includeSeasonImages) == 1 {
 		option.IncludeSeasonImages = &includeSeasonImages[0]

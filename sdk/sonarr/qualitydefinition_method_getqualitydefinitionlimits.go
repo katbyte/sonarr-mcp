@@ -31,7 +31,7 @@ func (r GetQualityDefinitionLimitsResponse) Answered() bool { return r.Answer !=
 // error when the server answered none.
 func (r GetQualityDefinitionLimitsResponse) Record() (QualityDefinitionLimitsResource, error) {
 	if r.Answer == nil {
-		return QualityDefinitionLimitsResource{}, errors.New("GetQualityDefinitionLimits answered no QualityDefinitionLimitsResource")
+		return QualityDefinitionLimitsResource{}, errors.New("no QualityDefinitionLimitsResource answered by GetQualityDefinitionLimits")
 	}
 
 	return *r.Answer, nil

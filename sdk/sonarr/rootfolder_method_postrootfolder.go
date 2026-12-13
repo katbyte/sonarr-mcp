@@ -31,7 +31,7 @@ func (r PostRootFolderResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PostRootFolderResponse) Record() (RootFolderResource, error) {
 	if r.Answer == nil {
-		return RootFolderResource{}, errors.New("PostRootFolder answered no RootFolderResource")
+		return RootFolderResource{}, errors.New("no RootFolderResource answered by PostRootFolder")
 	}
 
 	return *r.Answer, nil

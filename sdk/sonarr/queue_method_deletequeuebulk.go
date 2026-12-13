@@ -50,7 +50,7 @@ func (o DeleteQueueBulkOptions) ToQuery() *client.QueryParams {
 // DeleteQueueBulk calls DELETE /api/v3/queue/bulk.
 func (c Client) DeleteQueueBulk(ctx context.Context, input QueueBulkResource, options ...DeleteQueueBulkOptions) (result DeleteQueueBulkResponse, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("DeleteQueueBulk takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for DeleteQueueBulk, not %d", len(options))
 	}
 	var option DeleteQueueBulkOptions
 	if len(options) == 1 {

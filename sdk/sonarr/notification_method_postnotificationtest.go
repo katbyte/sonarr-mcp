@@ -39,7 +39,7 @@ func (o PostNotificationTestOptions) ToQuery() *client.QueryParams {
 func (c Client) PostNotificationTest(ctx context.Context, input NotificationResource, forceTest ...bool) (result PostNotificationTestResponse, err error) {
 	var option PostNotificationTestOptions
 	if len(forceTest) > 1 {
-		return result, fmt.Errorf("PostNotificationTest takes one forceTest at most, not %d", len(forceTest))
+		return result, fmt.Errorf("at most one forceTest for PostNotificationTest, not %d", len(forceTest))
 	}
 	if len(forceTest) == 1 {
 		option.ForceTest = &forceTest[0]

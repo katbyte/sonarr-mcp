@@ -39,7 +39,7 @@ func (o PostMetadataTestOptions) ToQuery() *client.QueryParams {
 func (c Client) PostMetadataTest(ctx context.Context, input MetadataResource, forceTest ...bool) (result PostMetadataTestResponse, err error) {
 	var option PostMetadataTestOptions
 	if len(forceTest) > 1 {
-		return result, fmt.Errorf("PostMetadataTest takes one forceTest at most, not %d", len(forceTest))
+		return result, fmt.Errorf("at most one forceTest for PostMetadataTest, not %d", len(forceTest))
 	}
 	if len(forceTest) == 1 {
 		option.ForceTest = &forceTest[0]

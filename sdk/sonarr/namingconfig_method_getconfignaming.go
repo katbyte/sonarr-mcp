@@ -31,7 +31,7 @@ func (r GetConfigNamingResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetConfigNamingResponse) Record() (NamingConfigResource, error) {
 	if r.Answer == nil {
-		return NamingConfigResource{}, errors.New("GetConfigNaming answered no NamingConfigResource")
+		return NamingConfigResource{}, errors.New("no NamingConfigResource answered by GetConfigNaming")
 	}
 
 	return *r.Answer, nil

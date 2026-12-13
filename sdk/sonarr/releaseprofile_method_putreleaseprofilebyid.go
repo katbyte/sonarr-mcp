@@ -32,7 +32,7 @@ func (r PutReleaseProfileByIdResponse) Answered() bool { return r.Answer != nil 
 // error when the server answered none.
 func (r PutReleaseProfileByIdResponse) Record() (ReleaseProfileResource, error) {
 	if r.Answer == nil {
-		return ReleaseProfileResource{}, errors.New("PutReleaseProfileById answered no ReleaseProfileResource")
+		return ReleaseProfileResource{}, errors.New("no ReleaseProfileResource answered by PutReleaseProfileById")
 	}
 
 	return *r.Answer, nil

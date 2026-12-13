@@ -32,7 +32,7 @@ func (r GetImportListExclusionByIdResponse) Answered() bool { return r.Answer !=
 // error when the server answered none.
 func (r GetImportListExclusionByIdResponse) Record() (ImportListExclusionResource, error) {
 	if r.Answer == nil {
-		return ImportListExclusionResource{}, errors.New("GetImportListExclusionById answered no ImportListExclusionResource")
+		return ImportListExclusionResource{}, errors.New("no ImportListExclusionResource answered by GetImportListExclusionById")
 	}
 
 	return *r.Answer, nil

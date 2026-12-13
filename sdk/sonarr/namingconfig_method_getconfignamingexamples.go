@@ -92,7 +92,7 @@ func (o GetConfigNamingExamplesOptions) ToQuery() *client.QueryParams {
 // GetConfigNamingExamples calls GET /api/v3/config/naming/examples.
 func (c Client) GetConfigNamingExamples(ctx context.Context, options ...GetConfigNamingExamplesOptions) (result GetConfigNamingExamplesResponse, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetConfigNamingExamples takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetConfigNamingExamples, not %d", len(options))
 	}
 	var option GetConfigNamingExamplesOptions
 	if len(options) == 1 {

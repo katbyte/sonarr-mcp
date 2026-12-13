@@ -57,6 +57,8 @@ import (
 
 	"github.com/katbyte/pandorest/client"
 	"github.com/katbyte/pandorest/definitions"
+	"github.com/katbyte/pandorest/openapi"
+	"github.com/katbyte/pandorest/shapes"
 )
 
 const (
@@ -86,6 +88,7 @@ type Case struct {
 	// why that is the server's behaviour rather than a bug to fix. Refused
 	// is the same for a call: the error name the server refuses it with
 	// (EACCES for a role it does not have, ENOENT for a record it has none of).
+	// A call expected refused needs no value for an argument: one nothing gives is sent as its zero.
 	Status  int
 	Refused string
 	Decode  bool
@@ -190,6 +193,9 @@ type Sweep struct {
 	// send its first event before the sweep hangs up and counts it as an
 	// answer with nothing in it; zero is DefaultEventWait.
 	EventWait time.Duration
+	// Notes, when set, note the shape of every answer the sweep hears, whether or not its model can read it, for a service that learns its
+	// answers (config.Service's LearnAnswers): Save them to the service's AnswersPath after the run.
+	Notes *shapes.Notes
 }
 
 // Missing is a value of one kind of id that nothing on the server has, and what a missing one should get.
@@ -409,6 +415,8 @@ func (s Sweep) runOperation(ctx context.Context, op *definitions.Operation, cov 
 	case c.Decode && a.undecoded:
 		out.refused = true
 		out.notef("%s: does not decode, as expected: %s", op.Key(), c.Why)
+	case a.undecoded && len(a.misfits) > 0:
+		out.failf("%s answers what its model cannot decode, a value of the wrong kind at %s: %v", op.Key(), named(a.misfits), err)
 	case a.undecoded:
 		out.failf("%s answers what its model cannot decode: %v", op.Key(), err)
 	default:
@@ -430,7 +438,7 @@ func (s Sweep) arguments(ctx context.Context, op *definitions.Operation, c Case)
 
 	if op.Call != nil {
 		// a call's arguments in order: the case's, the fixtures' by name, and otherwise the zero value, which one the server
-		// does not insist on may be left as
+		// does not insist on may be left as, and so may any of a call its case expects refused, since what is sent is not what is judged
 		if mt.NumIn() != len(op.Arguments)+1 {
 			return nil, fmt.Errorf("the method takes %d arguments for a call of %d", mt.NumIn()-1, len(op.Arguments))
 		}
@@ -443,7 +451,7 @@ func (s Sweep) arguments(ctx context.Context, op *definitions.Operation, c Case)
 			if !ok && a.Required {
 				value, ok = lookupFold(s.Fixtures.Options, a.Name)
 			}
-			if !ok && a.Required {
+			if !ok && a.Required && c.Refused == "" {
 				return nil, fmt.Errorf("no value for the argument %s", a.Name)
 			}
 			if ok {
@@ -619,12 +627,17 @@ func (s Sweep) callOperation(op *definitions.Operation, args []reflect.Value, co
 			a.refusal = refused.ErrName
 		}
 		a.undecoded = a.refusal == "" && c.raw != nil
+		if a.undecoded {
+			a.misfits = misfitsIn(c.raw, results[0].FieldByName("Answer"))
+			s.note(op, c.raw)
+		}
 
 		return a, err
 	}
 	if op.Response == nil || c.raw == nil {
 		return a, nil
 	}
+	s.note(op, c.raw)
 
 	return judgeJSON(c.raw, results[0].FieldByName("Answer"), cov), nil
 }
@@ -743,7 +756,7 @@ func setValue(v reflect.Value, value any) error {
 	case reflect.Struct:
 		// a date (the package's Time or Day): decoded as the JSON string it is written as
 		if err := json.Unmarshal([]byte(strconv.Quote(s)), v.Addr().Interface()); err != nil {
-			return fmt.Errorf("cannot set %s from %q: %w", v.Type(), s, err)
+			return fmt.Errorf("cannot set %s from %q, as text sets only a date: give the case a %s itself: %w", v.Type(), s, v.Type(), err)
 		}
 	case reflect.Slice:
 		parts := strings.Split(s, ",")
@@ -779,10 +792,24 @@ type answer struct {
 	// whole, and undeclared the keys it has no field for, as Model.key
 	dropped    []string
 	undeclared []string
+	// undeclaredAt is where in the answer each undeclared key was met, the first place by name: [].description_placeholders.ip
+	undeclaredAt map[string]string
 	// unread are the dates no layout read, which the model kept as text,
 	// and unknown the enum values the document does not list
 	unread  []string
 	unknown []string
+	// misfits are the places of an answer that did not decode where a value is of the wrong kind, where they can be found
+	misfits []string
+}
+
+// misfitsIn are the places a value of the wrong kind sits in an answer the model could not read, as the field Answer holds it.
+func misfitsIn(body []byte, answer reflect.Value) []string {
+	if !answer.IsValid() || len(body) == 0 {
+		return nil
+	}
+	misfits, _ := client.ReadWhatFits(body, reflect.New(answer.Type()).Interface())
+
+	return misfits
 }
 
 // known is what a generated enum answers whether its value is listed by.
@@ -924,6 +951,11 @@ func (s Sweep) call(ctx context.Context, hangUp context.CancelFunc, op *definiti
 	if err != nil {
 		a.status = s.StatusCode(err)
 		a.undecoded = a.status == 0 && resp != nil
+		if a.undecoded && resp.Body != nil {
+			body, _ := io.ReadAll(io.LimitReader(resp.Body, maxJSON))
+			a.misfits = misfitsIn(body, results[0].FieldByName("Answer"))
+			s.note(op, body)
+		}
 
 		return a, err
 	}
@@ -947,11 +979,40 @@ func (s Sweep) call(ctx context.Context, hangUp context.CancelFunc, op *definiti
 	}
 	if file {
 		a.empty = len(body) == 0
+		if !a.empty && s.Notes != nil {
+			s.Notes.NoteFile(answerPlace(op))
+		}
 
 		return a, nil
 	}
+	s.note(op, body)
 
 	return judgeJSON(body, results[0].FieldByName("Answer"), cov), nil
+}
+
+// note notes the shape of an answer as it came, for a sweep given Notes. A query asked for one record or a count is not noted: its method
+// answers a list when asked plainly, and the two would merge into neither.
+func (s Sweep) note(op *definitions.Operation, answer []byte) {
+	switch {
+	case s.Notes == nil || op.Call != nil && op.Call.Form != "":
+		return
+	case op.Response != nil && op.Response.ContentType != "" && !openapi.JSONMedia(op.Response.ContentType):
+		// text the document says is text, a path or "pong", which has no shape to note
+		s.Notes.NoteFile(answerPlace(op))
+
+		return
+	}
+	s.Notes.Note(answerPlace(op), answer)
+}
+
+// answerPlace is where the answers of an operation are noted: its method's name for a JSON-RPC call, else its verb and path as the document
+// writes them.
+func answerPlace(op *definitions.Operation) string {
+	if op.Call != nil {
+		return op.Call.Method
+	}
+
+	return op.Method + " " + op.Path
 }
 
 func isEventStream(contentType string) bool {
@@ -1061,9 +1122,9 @@ func judgeJSON(body []byte, model reflect.Value, cov *coverage) answer {
 	if len(a.dropped) > maxDropped {
 		a.dropped = append(a.dropped[:maxDropped], fmt.Sprintf("%d more places", len(a.dropped)-maxDropped))
 	}
-	seen := map[string]bool{}
-	undeclared(model.Type(), sent, seen)
-	a.undeclared = slices.Sorted(maps.Keys(seen))
+	seen := map[string]string{}
+	undeclared(model.Type(), sent, "", seen)
+	a.undeclared, a.undeclaredAt = slices.Sorted(maps.Keys(seen)), seen
 
 	return a
 }
@@ -1114,6 +1175,9 @@ func dropped(sent any, model reflect.Value, at string) []string {
 		model = model.Elem()
 	}
 
+	if _, ok := inside(model.Type()); ok {
+		return dropped(sent, model.MethodByName("Value").Call(nil)[0], at)
+	}
 	if heldWhole(model.Type()) {
 		return nil
 	}
@@ -1133,6 +1197,11 @@ func dropped(sent any, model reflect.Value, at string) []string {
 				carried = append(carried, k)
 				i, ok := fields[strings.ToLower(k)]
 				if !ok {
+					// a key no field has, which a record that keeps them holds in its Extra
+					if extra := extraIndex(model.Type()); extra >= 0 && model.Field(extra).MapIndex(reflect.ValueOf(k)).IsValid() {
+						kept = append(kept, k)
+					}
+
 					continue
 				}
 				kept = append(kept, k)
@@ -1179,16 +1248,50 @@ var (
 )
 
 // heldWhole reports whether a type reads its JSON itself (a union holding the record as it came, a secret behind a placeholder,
-// a date), so what it holds is not the sweep's to judge field by field.
+// a date), so what it holds is not the sweep's to judge field by field. A record that keeps keys beyond its fields reads itself
+// only to keep them, and is judged as any record.
 func heldWhole(t reflect.Type) bool {
-	return t == rawMessage || t.Implements(unmarshaler) || reflect.PointerTo(t).Implements(unmarshaler)
+	return t == rawMessage || extraIndex(t) < 0 && (t.Implements(unmarshaler) || reflect.PointerTo(t).Implements(unmarshaler))
 }
 
-// undeclared walks a decoded JSON value beside the Go type it decodes into
-// and records each object key the type has no field for, as Type.key.
-func undeclared(t reflect.Type, sent any, seen map[string]bool) {
+// extraIndex is the field a generated record keeps its keys beyond its fields in (Extra), or -1 for a type with none.
+func extraIndex(t reflect.Type) int {
+	if t.Kind() != reflect.Struct {
+		return -1
+	}
+	for i := range t.NumField() {
+		if t.Field(i).Tag.Get("pandorest") == "extra" {
+			return i
+		}
+	}
+
+	return -1
+}
+
+// inside is the type a field that may be null holds (the T of a client.Nullable[T]), which the sweep judges in the field's place.
+func inside(t reflect.Type) (reflect.Type, bool) {
+	if !strings.HasPrefix(t.Name(), "Nullable[") {
+		return nil, false
+	}
+	value, ok := t.MethodByName("Value")
+	if !ok || value.Type.NumIn() != 1 || value.Type.NumOut() != 1 {
+		return nil, false
+	}
+
+	return value.Type.Out(0), true
+}
+
+// undeclared walks a decoded JSON value beside the Go type it decodes into and records each object key the type has no field for, as
+// Type.key, with the place in the answer it was met at: a list's item is [] and a keyed record's entry {}, so places differing only
+// in which item or which key (an entity's id) are one.
+func undeclared(t reflect.Type, sent any, at string, seen map[string]string) {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
+	}
+	if held, ok := inside(t); ok {
+		undeclared(held, sent, at, seen)
+
+		return
 	}
 	if heldWhole(t) || t.Kind() == reflect.Interface {
 		return
@@ -1204,10 +1307,14 @@ func undeclared(t reflect.Type, sent any, seen map[string]bool) {
 		for key, child := range object {
 			i, ok := fields[strings.ToLower(key)]
 			if !ok {
-				seen[t.Name()+"."+key] = true
+				// a record that keeps the keys it has no field for has declared every one
+				if place, met := t.Name()+"."+key, joinPlace(at, key); extraIndex(t) < 0 && (seen[place] == "" || met < seen[place]) {
+					seen[place] = met
+				}
+
 				continue
 			}
-			undeclared(t.Field(i).Type, child, seen)
+			undeclared(t.Field(i).Type, child, joinPlace(at, key), seen)
 		}
 	case reflect.Slice, reflect.Array:
 		list, ok := sent.([]any)
@@ -1215,7 +1322,7 @@ func undeclared(t reflect.Type, sent any, seen map[string]bool) {
 			return
 		}
 		for _, e := range list {
-			undeclared(t.Elem(), e, seen)
+			undeclared(t.Elem(), e, at+"[]", seen)
 		}
 	case reflect.Map:
 		object, ok := sent.(map[string]any)
@@ -1223,10 +1330,19 @@ func undeclared(t reflect.Type, sent any, seen map[string]bool) {
 			return
 		}
 		for _, e := range object {
-			undeclared(t.Elem(), e, seen)
+			undeclared(t.Elem(), e, at+"{}", seen)
 		}
 	default:
 	}
+}
+
+// joinPlace is a place in an answer with a key under it.
+func joinPlace(at, key string) string {
+	if at == "" {
+		return key
+	}
+
+	return at + "." + key
 }
 
 // jsonFields maps the lowercased JSON names of a struct's fields to their

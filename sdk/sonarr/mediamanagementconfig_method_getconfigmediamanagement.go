@@ -31,7 +31,7 @@ func (r GetConfigMediaManagementResponse) Answered() bool { return r.Answer != n
 // error when the server answered none.
 func (r GetConfigMediaManagementResponse) Record() (MediaManagementConfigResource, error) {
 	if r.Answer == nil {
-		return MediaManagementConfigResource{}, errors.New("GetConfigMediaManagement answered no MediaManagementConfigResource")
+		return MediaManagementConfigResource{}, errors.New("no MediaManagementConfigResource answered by GetConfigMediaManagement")
 	}
 
 	return *r.Answer, nil

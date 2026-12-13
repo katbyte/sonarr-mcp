@@ -50,7 +50,7 @@ func (o DeleteQueueByIdOptions) ToQuery() *client.QueryParams {
 // DeleteQueueById calls DELETE /api/v3/queue/{id}.
 func (c Client) DeleteQueueById(ctx context.Context, id int, options ...DeleteQueueByIdOptions) (result DeleteQueueByIdResponse, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("DeleteQueueById takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for DeleteQueueById, not %d", len(options))
 	}
 	var option DeleteQueueByIdOptions
 	if len(options) == 1 {

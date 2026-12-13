@@ -32,7 +32,7 @@ func (r GetMetadataByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetMetadataByIdResponse) Record() (MetadataResource, error) {
 	if r.Answer == nil {
-		return MetadataResource{}, errors.New("GetMetadataById answered no MetadataResource")
+		return MetadataResource{}, errors.New("no MetadataResource answered by GetMetadataById")
 	}
 
 	return *r.Answer, nil

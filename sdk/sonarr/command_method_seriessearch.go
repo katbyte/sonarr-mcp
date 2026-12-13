@@ -32,7 +32,7 @@ func (r SeriesSearchResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r SeriesSearchResponse) Record() (CommandResource, error) {
 	if r.Answer == nil {
-		return CommandResource{}, errors.New("SeriesSearch answered no CommandResource")
+		return CommandResource{}, errors.New("no CommandResource answered by SeriesSearch")
 	}
 
 	return *r.Answer, nil
@@ -88,7 +88,7 @@ func (c Client) SeriesSearchAndWait(ctx context.Context, input SeriesSearchComma
 		return result, err
 	}
 	if queued.Answer == nil {
-		return result, errors.New("SeriesSearch answered no command to wait for")
+		return result, errors.New("no command to wait for answered by SeriesSearch")
 	}
 
 	return c.WaitForCommand(ctx, queued.Answer.Id, wait)

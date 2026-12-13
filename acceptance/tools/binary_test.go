@@ -123,7 +123,7 @@ func callSession(t *testing.T, cs *mcp.ClientSession, name string, args map[stri
 	if err != nil || res.IsError {
 		t.Fatalf("%s: %v %v", name, err, res)
 	}
-	out, ok := res.StructuredContent.(map[string]any)
+	out, ok := acctest.Answer(res.StructuredContent)
 	if !ok {
 		t.Fatalf("%s answered with no object: %v", name, res.StructuredContent)
 	}

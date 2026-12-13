@@ -34,7 +34,7 @@ func (r PutSeriesByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PutSeriesByIdResponse) Record() (SeriesResource, error) {
 	if r.Answer == nil {
-		return SeriesResource{}, errors.New("PutSeriesById answered no SeriesResource")
+		return SeriesResource{}, errors.New("no SeriesResource answered by PutSeriesById")
 	}
 
 	return *r.Answer, nil
@@ -63,7 +63,7 @@ func (o PutSeriesByIdOptions) ToQuery() *client.QueryParams {
 func (c Client) PutSeriesById(ctx context.Context, id SeriesID, input SeriesResource, moveFiles ...bool) (result PutSeriesByIdResponse, err error) {
 	var option PutSeriesByIdOptions
 	if len(moveFiles) > 1 {
-		return result, fmt.Errorf("PutSeriesById takes one moveFiles at most, not %d", len(moveFiles))
+		return result, fmt.Errorf("at most one moveFiles for PutSeriesById, not %d", len(moveFiles))
 	}
 	if len(moveFiles) == 1 {
 		option.MoveFiles = &moveFiles[0]

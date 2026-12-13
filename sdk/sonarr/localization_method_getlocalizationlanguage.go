@@ -31,7 +31,7 @@ func (r GetLocalizationLanguageResponse) Answered() bool { return r.Answer != ni
 // error when the server answered none.
 func (r GetLocalizationLanguageResponse) Record() (LocalizationLanguageResource, error) {
 	if r.Answer == nil {
-		return LocalizationLanguageResource{}, errors.New("GetLocalizationLanguage answered no LocalizationLanguageResource")
+		return LocalizationLanguageResource{}, errors.New("no LocalizationLanguageResource answered by GetLocalizationLanguage")
 	}
 
 	return *r.Answer, nil

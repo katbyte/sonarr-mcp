@@ -55,7 +55,7 @@ func (o GetQueueDetailsOptions) ToQuery() *client.QueryParams {
 // GetQueueDetails calls GET /api/v3/queue/details.
 func (c Client) GetQueueDetails(ctx context.Context, options ...GetQueueDetailsOptions) (result GetQueueDetailsResponse, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetQueueDetails takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetQueueDetails, not %d", len(options))
 	}
 	var option GetQueueDetailsOptions
 	if len(options) == 1 {

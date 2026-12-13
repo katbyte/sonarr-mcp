@@ -33,7 +33,7 @@ func (r PostMetadataResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PostMetadataResponse) Record() (MetadataResource, error) {
 	if r.Answer == nil {
-		return MetadataResource{}, errors.New("PostMetadata answered no MetadataResource")
+		return MetadataResource{}, errors.New("no MetadataResource answered by PostMetadata")
 	}
 
 	return *r.Answer, nil
@@ -62,7 +62,7 @@ func (o PostMetadataOptions) ToQuery() *client.QueryParams {
 func (c Client) PostMetadata(ctx context.Context, input MetadataResource, forceSave ...bool) (result PostMetadataResponse, err error) {
 	var option PostMetadataOptions
 	if len(forceSave) > 1 {
-		return result, fmt.Errorf("PostMetadata takes one forceSave at most, not %d", len(forceSave))
+		return result, fmt.Errorf("at most one forceSave for PostMetadata, not %d", len(forceSave))
 	}
 	if len(forceSave) == 1 {
 		option.ForceSave = &forceSave[0]

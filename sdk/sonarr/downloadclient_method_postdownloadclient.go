@@ -33,7 +33,7 @@ func (r PostDownloadClientResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PostDownloadClientResponse) Record() (DownloadClientResource, error) {
 	if r.Answer == nil {
-		return DownloadClientResource{}, errors.New("PostDownloadClient answered no DownloadClientResource")
+		return DownloadClientResource{}, errors.New("no DownloadClientResource answered by PostDownloadClient")
 	}
 
 	return *r.Answer, nil
@@ -62,7 +62,7 @@ func (o PostDownloadClientOptions) ToQuery() *client.QueryParams {
 func (c Client) PostDownloadClient(ctx context.Context, input DownloadClientResource, forceSave ...bool) (result PostDownloadClientResponse, err error) {
 	var option PostDownloadClientOptions
 	if len(forceSave) > 1 {
-		return result, fmt.Errorf("PostDownloadClient takes one forceSave at most, not %d", len(forceSave))
+		return result, fmt.Errorf("at most one forceSave for PostDownloadClient, not %d", len(forceSave))
 	}
 	if len(forceSave) == 1 {
 		option.ForceSave = &forceSave[0]

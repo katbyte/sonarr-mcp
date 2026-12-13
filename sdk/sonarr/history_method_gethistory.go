@@ -34,7 +34,7 @@ func (r GetHistoryResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetHistoryResponse) Record() (HistoryResourcePagingResource, error) {
 	if r.Answer == nil {
-		return HistoryResourcePagingResource{}, errors.New("GetHistory answered no HistoryResourcePagingResource")
+		return HistoryResourcePagingResource{}, errors.New("no HistoryResourcePagingResource answered by GetHistory")
 	}
 
 	return *r.Answer, nil
@@ -106,7 +106,7 @@ func (o GetHistoryOptions) ToQuery() *client.QueryParams {
 // GetHistory calls GET /api/v3/history.
 func (c Client) GetHistory(ctx context.Context, options ...GetHistoryOptions) (result GetHistoryResponse, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetHistory takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetHistory, not %d", len(options))
 	}
 	var option GetHistoryOptions
 	if len(options) == 1 {
@@ -159,7 +159,7 @@ type GetHistoryCompleteResult struct {
 // options.PageSize is the page size, client.DefaultPageSize when unset.
 func (c Client) GetHistoryComplete(ctx context.Context, options ...GetHistoryOptions) (result GetHistoryCompleteResult, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetHistoryComplete takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetHistoryComplete, not %d", len(options))
 	}
 	var option GetHistoryOptions
 	if len(options) == 1 {
@@ -213,7 +213,7 @@ func (c Client) GetHistoryEach(ctx context.Context, options ...GetHistoryOptions
 	return func(yield func(HistoryResource, error) bool) {
 		var zero HistoryResource
 		if len(options) > 1 {
-			yield(zero, fmt.Errorf("GetHistoryEach takes one options struct at most, not %d", len(options)))
+			yield(zero, fmt.Errorf("at most one options struct for GetHistoryEach, not %d", len(options)))
 			return
 		}
 		var option GetHistoryOptions

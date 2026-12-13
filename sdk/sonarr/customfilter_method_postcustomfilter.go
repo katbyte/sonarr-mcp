@@ -31,7 +31,7 @@ func (r PostCustomFilterResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PostCustomFilterResponse) Record() (CustomFilterResource, error) {
 	if r.Answer == nil {
-		return CustomFilterResource{}, errors.New("PostCustomFilter answered no CustomFilterResource")
+		return CustomFilterResource{}, errors.New("no CustomFilterResource answered by PostCustomFilter")
 	}
 
 	return *r.Answer, nil

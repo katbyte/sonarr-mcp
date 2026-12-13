@@ -39,7 +39,7 @@ func (o PostDownloadClientTestOptions) ToQuery() *client.QueryParams {
 func (c Client) PostDownloadClientTest(ctx context.Context, input DownloadClientResource, forceTest ...bool) (result PostDownloadClientTestResponse, err error) {
 	var option PostDownloadClientTestOptions
 	if len(forceTest) > 1 {
-		return result, fmt.Errorf("PostDownloadClientTest takes one forceTest at most, not %d", len(forceTest))
+		return result, fmt.Errorf("at most one forceTest for PostDownloadClientTest, not %d", len(forceTest))
 	}
 	if len(forceTest) == 1 {
 		option.ForceTest = &forceTest[0]

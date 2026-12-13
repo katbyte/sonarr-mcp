@@ -33,7 +33,7 @@ func (r PutDownloadClientByIdResponse) Answered() bool { return r.Answer != nil 
 // error when the server answered none.
 func (r PutDownloadClientByIdResponse) Record() (DownloadClientResource, error) {
 	if r.Answer == nil {
-		return DownloadClientResource{}, errors.New("PutDownloadClientById answered no DownloadClientResource")
+		return DownloadClientResource{}, errors.New("no DownloadClientResource answered by PutDownloadClientById")
 	}
 
 	return *r.Answer, nil
@@ -62,7 +62,7 @@ func (o PutDownloadClientByIdOptions) ToQuery() *client.QueryParams {
 func (c Client) PutDownloadClientById(ctx context.Context, id int, input DownloadClientResource, forceSave ...bool) (result PutDownloadClientByIdResponse, err error) {
 	var option PutDownloadClientByIdOptions
 	if len(forceSave) > 1 {
-		return result, fmt.Errorf("PutDownloadClientById takes one forceSave at most, not %d", len(forceSave))
+		return result, fmt.Errorf("at most one forceSave for PutDownloadClientById, not %d", len(forceSave))
 	}
 	if len(forceSave) == 1 {
 		option.ForceSave = &forceSave[0]

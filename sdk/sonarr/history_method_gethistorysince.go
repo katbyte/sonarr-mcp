@@ -55,7 +55,7 @@ func (o GetHistorySinceOptions) ToQuery() *client.QueryParams {
 // GetHistorySince calls GET /api/v3/history/since.
 func (c Client) GetHistorySince(ctx context.Context, options ...GetHistorySinceOptions) (result GetHistorySinceResponse, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetHistorySince takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetHistorySince, not %d", len(options))
 	}
 	var option GetHistorySinceOptions
 	if len(options) == 1 {

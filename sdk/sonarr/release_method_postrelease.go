@@ -31,7 +31,7 @@ func (r PostReleaseResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PostReleaseResponse) Record() (ReleaseResource, error) {
 	if r.Answer == nil {
-		return ReleaseResource{}, errors.New("PostRelease answered no ReleaseResource")
+		return ReleaseResource{}, errors.New("no ReleaseResource answered by PostRelease")
 	}
 
 	return *r.Answer, nil

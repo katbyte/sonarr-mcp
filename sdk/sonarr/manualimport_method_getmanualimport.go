@@ -59,7 +59,7 @@ func (o GetManualImportOptions) ToQuery() *client.QueryParams {
 // GetManualImport calls GET /api/v3/manualimport.
 func (c Client) GetManualImport(ctx context.Context, options ...GetManualImportOptions) (result GetManualImportResponse, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetManualImport takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetManualImport, not %d", len(options))
 	}
 	var option GetManualImportOptions
 	if len(options) == 1 {

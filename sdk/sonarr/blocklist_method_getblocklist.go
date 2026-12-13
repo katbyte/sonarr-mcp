@@ -34,7 +34,7 @@ func (r GetBlocklistResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetBlocklistResponse) Record() (BlocklistResourcePagingResource, error) {
 	if r.Answer == nil {
-		return BlocklistResourcePagingResource{}, errors.New("GetBlocklist answered no BlocklistResourcePagingResource")
+		return BlocklistResourcePagingResource{}, errors.New("no BlocklistResourcePagingResource answered by GetBlocklist")
 	}
 
 	return *r.Answer, nil
@@ -82,7 +82,7 @@ func (o GetBlocklistOptions) ToQuery() *client.QueryParams {
 // GetBlocklist calls GET /api/v3/blocklist.
 func (c Client) GetBlocklist(ctx context.Context, options ...GetBlocklistOptions) (result GetBlocklistResponse, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetBlocklist takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetBlocklist, not %d", len(options))
 	}
 	var option GetBlocklistOptions
 	if len(options) == 1 {
@@ -135,7 +135,7 @@ type GetBlocklistCompleteResult struct {
 // options.PageSize is the page size, client.DefaultPageSize when unset.
 func (c Client) GetBlocklistComplete(ctx context.Context, options ...GetBlocklistOptions) (result GetBlocklistCompleteResult, err error) {
 	if len(options) > 1 {
-		return result, fmt.Errorf("GetBlocklistComplete takes one options struct at most, not %d", len(options))
+		return result, fmt.Errorf("at most one options struct for GetBlocklistComplete, not %d", len(options))
 	}
 	var option GetBlocklistOptions
 	if len(options) == 1 {
@@ -189,7 +189,7 @@ func (c Client) GetBlocklistEach(ctx context.Context, options ...GetBlocklistOpt
 	return func(yield func(BlocklistResource, error) bool) {
 		var zero BlocklistResource
 		if len(options) > 1 {
-			yield(zero, fmt.Errorf("GetBlocklistEach takes one options struct at most, not %d", len(options)))
+			yield(zero, fmt.Errorf("at most one options struct for GetBlocklistEach, not %d", len(options)))
 			return
 		}
 		var option GetBlocklistOptions

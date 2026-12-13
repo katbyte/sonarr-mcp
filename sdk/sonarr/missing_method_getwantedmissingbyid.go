@@ -33,7 +33,7 @@ func (r GetWantedMissingByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetWantedMissingByIdResponse) Record() (EpisodeResource, error) {
 	if r.Answer == nil {
-		return EpisodeResource{}, errors.New("GetWantedMissingById answered no EpisodeResource")
+		return EpisodeResource{}, errors.New("no EpisodeResource answered by GetWantedMissingById")
 	}
 
 	return *r.Answer, nil

@@ -31,7 +31,7 @@ func (r PostCustomFormatResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PostCustomFormatResponse) Record() (CustomFormatResource, error) {
 	if r.Answer == nil {
-		return CustomFormatResource{}, errors.New("PostCustomFormat answered no CustomFormatResource")
+		return CustomFormatResource{}, errors.New("no CustomFormatResource answered by PostCustomFormat")
 	}
 
 	return *r.Answer, nil

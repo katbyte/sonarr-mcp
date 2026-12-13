@@ -32,7 +32,7 @@ func (r GetAutoTaggingByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetAutoTaggingByIdResponse) Record() (AutoTaggingResource, error) {
 	if r.Answer == nil {
-		return AutoTaggingResource{}, errors.New("GetAutoTaggingById answered no AutoTaggingResource")
+		return AutoTaggingResource{}, errors.New("no AutoTaggingResource answered by GetAutoTaggingById")
 	}
 
 	return *r.Answer, nil

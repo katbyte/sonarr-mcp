@@ -30,7 +30,7 @@
 // when nothing was answered, and Record() hands it back by value with an
 // error when none came. HttpResponse is set whenever the server answered,
 // including alongside an error. An operation that answers a file has no
-// Answer: WriteTo(w) copies the file out and closes the body, Bytes(max)
+// Answer: WriteTo(w) copies the file out and closes the body, Bytes(limit)
 // reads it whole up to a size, Reader() hands the body over with its content
 // type, ContentLength() and Filename() say what the server said of it, and
 // the body is also still in HttpResponse.Body. A status the operation does

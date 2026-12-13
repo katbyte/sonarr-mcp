@@ -33,7 +33,7 @@ func (r PutImportListByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PutImportListByIdResponse) Record() (ImportListResource, error) {
 	if r.Answer == nil {
-		return ImportListResource{}, errors.New("PutImportListById answered no ImportListResource")
+		return ImportListResource{}, errors.New("no ImportListResource answered by PutImportListById")
 	}
 
 	return *r.Answer, nil
@@ -62,7 +62,7 @@ func (o PutImportListByIdOptions) ToQuery() *client.QueryParams {
 func (c Client) PutImportListById(ctx context.Context, id int, input ImportListResource, forceSave ...bool) (result PutImportListByIdResponse, err error) {
 	var option PutImportListByIdOptions
 	if len(forceSave) > 1 {
-		return result, fmt.Errorf("PutImportListById takes one forceSave at most, not %d", len(forceSave))
+		return result, fmt.Errorf("at most one forceSave for PutImportListById, not %d", len(forceSave))
 	}
 	if len(forceSave) == 1 {
 		option.ForceSave = &forceSave[0]

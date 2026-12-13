@@ -32,7 +32,7 @@ func (r GetImportListByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetImportListByIdResponse) Record() (ImportListResource, error) {
 	if r.Answer == nil {
-		return ImportListResource{}, errors.New("GetImportListById answered no ImportListResource")
+		return ImportListResource{}, errors.New("no ImportListResource answered by GetImportListById")
 	}
 
 	return *r.Answer, nil

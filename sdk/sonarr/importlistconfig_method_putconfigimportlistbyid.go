@@ -32,7 +32,7 @@ func (r PutConfigImportListByIdResponse) Answered() bool { return r.Answer != ni
 // error when the server answered none.
 func (r PutConfigImportListByIdResponse) Record() (ImportListConfigResource, error) {
 	if r.Answer == nil {
-		return ImportListConfigResource{}, errors.New("PutConfigImportListById answered no ImportListConfigResource")
+		return ImportListConfigResource{}, errors.New("no ImportListConfigResource answered by PutConfigImportListById")
 	}
 
 	return *r.Answer, nil

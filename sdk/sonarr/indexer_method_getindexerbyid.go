@@ -32,7 +32,7 @@ func (r GetIndexerByIdResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetIndexerByIdResponse) Record() (IndexerResource, error) {
 	if r.Answer == nil {
-		return IndexerResource{}, errors.New("GetIndexerById answered no IndexerResource")
+		return IndexerResource{}, errors.New("no IndexerResource answered by GetIndexerById")
 	}
 
 	return *r.Answer, nil

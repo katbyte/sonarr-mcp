@@ -31,7 +31,7 @@ func (r PostRemotePathMappingResponse) Answered() bool { return r.Answer != nil 
 // error when the server answered none.
 func (r PostRemotePathMappingResponse) Record() (RemotePathMappingResource, error) {
 	if r.Answer == nil {
-		return RemotePathMappingResource{}, errors.New("PostRemotePathMapping answered no RemotePathMappingResource")
+		return RemotePathMappingResource{}, errors.New("no RemotePathMappingResource answered by PostRemotePathMapping")
 	}
 
 	return *r.Answer, nil

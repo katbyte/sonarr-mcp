@@ -31,7 +31,7 @@ func (r PostDelayProfileResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r PostDelayProfileResponse) Record() (DelayProfileResource, error) {
 	if r.Answer == nil {
-		return DelayProfileResource{}, errors.New("PostDelayProfile answered no DelayProfileResource")
+		return DelayProfileResource{}, errors.New("no DelayProfileResource answered by PostDelayProfile")
 	}
 
 	return *r.Answer, nil

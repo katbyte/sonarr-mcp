@@ -24,11 +24,11 @@ GOLANGCI_LINT=$(TOOLS_BIN)/golangci-lint
 # github releases, yamllint is pip installed into a repo-local venv and markdownlint-cli2 is npm
 # installed into a repo-local prefix. all rebuild when this makefile changes.
 LYCHEE_VERSION=v0.24.2
-MARKDOWNLINT_CLI2_VERSION=0.23.2
-SHELLCHECK_VERSION=v0.11.0
-TYPOS_VERSION=v1.50.1
+MARKDOWNLINT_CLI2_VERSION=0.24.2
+SHELLCHECK_VERSION=v0.12.0
+TYPOS_VERSION=v1.53.0
 YAMLLINT_VERSION=1.38.0
-ZIZMOR_VERSION=v1.30.1
+ZIZMOR_VERSION=v1.33.1
 LYCHEE=$(TOOLS_BIN)/lychee
 MARKDOWNLINT=$(TOOLS_BIN)/markdownlint-cli2
 SHELLCHECK=$(TOOLS_BIN)/shellcheck

@@ -32,7 +32,7 @@ func (r GetQualityDefinitionByIdResponse) Answered() bool { return r.Answer != n
 // error when the server answered none.
 func (r GetQualityDefinitionByIdResponse) Record() (QualityDefinitionResource, error) {
 	if r.Answer == nil {
-		return QualityDefinitionResource{}, errors.New("GetQualityDefinitionById answered no QualityDefinitionResource")
+		return QualityDefinitionResource{}, errors.New("no QualityDefinitionResource answered by GetQualityDefinitionById")
 	}
 
 	return *r.Answer, nil

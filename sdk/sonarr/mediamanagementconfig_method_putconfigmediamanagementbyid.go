@@ -32,7 +32,7 @@ func (r PutConfigMediaManagementByIdResponse) Answered() bool { return r.Answer 
 // error when the server answered none.
 func (r PutConfigMediaManagementByIdResponse) Record() (MediaManagementConfigResource, error) {
 	if r.Answer == nil {
-		return MediaManagementConfigResource{}, errors.New("PutConfigMediaManagementById answered no MediaManagementConfigResource")
+		return MediaManagementConfigResource{}, errors.New("no MediaManagementConfigResource answered by PutConfigMediaManagementById")
 	}
 
 	return *r.Answer, nil

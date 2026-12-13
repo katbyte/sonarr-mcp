@@ -31,7 +31,7 @@ func (r GetPingResponse) Answered() bool { return r.Answer != nil }
 // error when the server answered none.
 func (r GetPingResponse) Record() (PingResource, error) {
 	if r.Answer == nil {
-		return PingResource{}, errors.New("GetPing answered no PingResource")
+		return PingResource{}, errors.New("no PingResource answered by GetPing")
 	}
 
 	return *r.Answer, nil
