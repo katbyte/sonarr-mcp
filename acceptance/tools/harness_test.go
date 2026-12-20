@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/katbyte/go-kt/mcp/acctest"
+	"github.com/katbyte/go-kt/mcp/server"
 	"github.com/katbyte/go-kt/test/services/newznab"
 	"github.com/katbyte/go-kt/test/services/sabnzbd"
 	"github.com/katbyte/pandorest/client"
@@ -46,7 +47,7 @@ var (
 
 // fakePorts are the ports the fakes listen on when the environment names
 // none, as .scripts/testenv.sh defaults them.
-var fakePorts = testenv.Ports{Indexer: 18081, SAB: 18082}
+var fakePorts = testenv.Ports{Indexer: 18381, SAB: 18382}
 
 // tvDir is the host side of the container's /tv.
 func tvDir() string { return testenv.DataDir("tv") }
@@ -171,7 +172,7 @@ func start() error {
 		return err
 	}
 
-	srv := mcp.NewServer(&mcp.Implementation{Name: "sonarr-mcp", Version: "test"}, nil)
+	srv := mcp.NewServer(&mcp.Implementation{Name: "sonarr-mcp", Version: "test"}, &mcp.ServerOptions{Capabilities: server.FixedTools(), SchemaCache: mcp.NewSchemaCache()})
 	if _, err := tools.RegisterAll(srv, api, tools.Options{EnableDelete: true}); err != nil {
 		return err
 	}

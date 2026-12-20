@@ -28,10 +28,23 @@ func newTestClient(t *testing.T) *sonarr.Client {
 	return c
 }
 
+// TestCheckSchemas builds every tool whole, as its first call does, so a schema that only building faults fails here and not on a caller.
+func TestCheckSchemas(t *testing.T) {
+	t.Parallel()
+
+	reg, err := described(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.CheckSchemas(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func register(t *testing.T, opts Options) []string {
 	t.Helper()
 
-	names, err := RegisterAll(mcp.NewServer(&mcp.Implementation{Name: "t", Version: "0"}, nil), newTestClient(t), opts)
+	names, err := RegisterAll(newServer(), newTestClient(t), opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,10 +234,10 @@ func TestRegisterAllFilters(t *testing.T) {
 		t.Errorf("allow list not honoured: %v", got)
 	}
 
-	if _, err := RegisterAll(mcp.NewServer(&mcp.Implementation{Name: "t", Version: "0"}, nil), newTestClient(t), Options{Allow: []string{"bogus_*"}}); err == nil {
+	if _, err := RegisterAll(newServer(), newTestClient(t), Options{Allow: []string{"bogus_*"}}); err == nil {
 		t.Error("unknown allow pattern accepted")
 	}
-	if _, err := RegisterAll(mcp.NewServer(&mcp.Implementation{Name: "t", Version: "0"}, nil), newTestClient(t), Options{Deny: []string{"nope"}}); err == nil {
+	if _, err := RegisterAll(newServer(), newTestClient(t), Options{Deny: []string{"nope"}}); err == nil {
 		t.Error("unknown deny pattern accepted")
 	}
 }
@@ -337,7 +350,7 @@ func TestToolsetsPartition(t *testing.T) {
 		t.Errorf("all registered %d tools, want %d", len(got), len(register(t, Options{})))
 	}
 
-	if _, err := RegisterAll(mcp.NewServer(&mcp.Implementation{Name: "t", Version: "0"}, nil), newTestClient(t), Options{Toolsets: []string{"nope"}}); err == nil {
+	if _, err := RegisterAll(newServer(), newTestClient(t), Options{Toolsets: []string{"nope"}}); err == nil {
 		t.Error("unknown toolset accepted")
 	} else if !strings.Contains(err.Error(), "curation") || !strings.Contains(err.Error(), "series") {
 		t.Errorf("the error should name the sets and families: %v", err)

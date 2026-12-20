@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	mcpregistry "github.com/katbyte/go-kt/mcp/registry"
 	apiclient "github.com/katbyte/pandorest/client"
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -116,12 +117,12 @@ func registerFileTools(r *registry) {
 	type listIn struct {
 		Series string `json:"series"           jsonschema:"the series: title, Sonarr id or tvdb:<id>"`
 		Season *int   `json:"season,omitempty" jsonschema:"only this season; 0 is the specials"`
-		pageIn
+		mcpregistry.PageIn
 	}
 	type listOut struct {
 		Series string `json:"series"`
 		Path   string `json:"path"`
-		pageOut
+		mcpregistry.PageOut
 		Files []fileRow `json:"files"`
 	}
 	add(r, readTool, &mcp.Tool{
@@ -144,7 +145,7 @@ func registerFileTools(r *registry) {
 			rows = append(rows, projectFile(&files[i], byFile[files[i].Id]))
 		}
 		out := listOut{Series: s.Title, Path: s.Path}
-		out.Files, out.pageOut = pageRows(rows, in.pageIn)
+		out.Files, out.PageOut = mcpregistry.Page(rows, in.PageIn)
 
 		return nil, out, nil
 	})

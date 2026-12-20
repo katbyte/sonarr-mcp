@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	mcpregistry "github.com/katbyte/go-kt/mcp/registry"
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -64,10 +65,10 @@ func registerSeriesTools(r *registry) {
 		Tag            string `json:"tag,omitempty"             jsonschema:"only series with this tag"`
 		QualityProfile string `json:"quality_profile,omitempty" jsonschema:"only series on this quality profile"`
 		Incomplete     bool   `json:"incomplete,omitempty"      jsonschema:"only series missing episodes Sonarr wants"`
-		pageIn
+		mcpregistry.PageIn
 	}
 	type listOut struct {
-		pageOut
+		mcpregistry.PageOut
 		Series []seriesSummary `json:"series"`
 	}
 	add(r, readTool, &mcp.Tool{
@@ -103,7 +104,7 @@ func registerSeriesTools(r *registry) {
 			}
 		}
 		out := listOut{}
-		out.Series, out.pageOut = pageRows(rows, in.pageIn)
+		out.Series, out.PageOut = mcpregistry.Page(rows, in.PageIn)
 
 		return nil, out, nil
 	})

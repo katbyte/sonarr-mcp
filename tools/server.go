@@ -117,13 +117,13 @@ func registerServerTools(r *registry) {
 		NextExecution   string `json:"next_execution,omitempty"`
 	}
 	type tasksOut struct {
-		pageOut
+		mcpregistry.PageOut
 		Tasks []taskRow `json:"tasks"`
 	}
 	add(r, readTool, &mcp.Tool{
 		Name:        "task_list",
 		Description: "Sonarr's scheduled tasks - RSS sync, refreshing series, checking downloads, backups, housekeeping - with when each last ran, how long it took, and when it runs next.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in pageIn) (*mcp.CallToolResult, tasksOut, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in mcpregistry.PageIn) (*mcp.CallToolResult, tasksOut, error) {
 		res, err := client.GetSystemTask(ctx)
 		if err != nil {
 			return nil, tasksOut{}, err
@@ -137,7 +137,7 @@ func registerServerTools(r *registry) {
 		}
 		slices.SortFunc(rows, func(a, b taskRow) int { return strings.Compare(a.Name, b.Name) })
 		out := tasksOut{}
-		out.Tasks, out.pageOut = pageRows(rows, in)
+		out.Tasks, out.PageOut = mcpregistry.Page(rows, in)
 
 		return nil, out, nil
 	})
@@ -176,10 +176,10 @@ func registerServerTools(r *registry) {
 
 	type commandsIn struct {
 		CommandID sonarr.CommandID `json:"command_id,omitempty" jsonschema:"only this command, by the command_id a tool that started it answered: how a search, refresh or rename still running when its wait ended is followed"`
-		pageIn
+		mcpregistry.PageIn
 	}
 	type commandsOut struct {
-		pageOut
+		mcpregistry.PageOut
 		Commands []commandOut `json:"commands" jsonschema:"running and queued first, then the recently finished"`
 	}
 	add(r, readTool, &mcp.Tool{
@@ -213,8 +213,8 @@ func registerServerTools(r *registry) {
 			}
 			return cmp.Compare(b.Id, a.Id)
 		})
-		commands, paged := pageRows(res.Answer, in.pageIn)
-		out := commandsOut{pageOut: paged, Commands: make([]commandOut, 0, len(commands))}
+		commands, paged := mcpregistry.Page(res.Answer, in.PageIn)
+		out := commandsOut{PageOut: paged, Commands: make([]commandOut, 0, len(commands))}
 		for i := range commands {
 			out.Commands = append(out.Commands, projectCommand(&commands[i]))
 		}
@@ -224,7 +224,7 @@ func registerServerTools(r *registry) {
 
 	type logIn struct {
 		Level string `json:"level,omitempty" jsonschema:"the least severe level to include: trace, debug, info, warn (default), error or fatal"`
-		pageIn
+		mcpregistry.PageIn
 	}
 	type logRow struct {
 		Time      string `json:"time"`
@@ -234,7 +234,7 @@ func registerServerTools(r *registry) {
 		Exception string `json:"exception,omitempty" jsonschema:"the first line of the exception, when there was one"`
 	}
 	type logOut struct {
-		pageOut
+		mcpregistry.PageOut
 		Entries []logRow `json:"entries" jsonschema:"newest first"`
 	}
 	add(r, readTool, &mcp.Tool{
@@ -250,7 +250,7 @@ func registerServerTools(r *registry) {
 		}
 		// Sonarr pages its log table itself, and total is the entries at this
 		// level and above in it
-		records, paged, err := window(in.pageIn, func(page, size int) ([]sonarr.LogResource, int, error) {
+		records, paged, err := mcpregistry.Window(in.PageIn, func(page, size int) ([]sonarr.LogResource, int, error) {
 			res, err := client.GetLog(ctx, sonarr.GetLogOptions{Page: new(page), PageSize: new(size), SortKey: "time", SortDirection: sonarr.SortDirectionDescending, Level: level})
 			if err != nil {
 				return nil, 0, err
@@ -261,7 +261,7 @@ func registerServerTools(r *registry) {
 		if err != nil {
 			return nil, logOut{}, err
 		}
-		out := logOut{pageOut: paged, Entries: make([]logRow, 0, len(records))}
+		out := logOut{PageOut: paged, Entries: make([]logRow, 0, len(records))}
 		for _, e := range records {
 			out.Entries = append(out.Entries, logRow{
 				Time: stamp(e.Time.Time), Level: e.Level, Logger: e.Logger, Message: e.Message, Exception: firstLine(e.Exception),
@@ -336,19 +336,4 @@ func secretSetting(key string) bool {
 	k := strings.ToLower(key)
 
 	return strings.Contains(k, "password") || slices.Contains(secretAddresses, k) || slices.ContainsFunc(secretEndings, func(ending string) bool { return strings.HasSuffix(k, ending) })
-}
-
-// asMap renders a model as a JSON object, for a caller that wants its fields
-// by name.
-func asMap(v any) (map[string]any, error) {
-	raw, err := json.Marshal(v)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]any{}
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return nil, err
-	}
-
-	return out, nil
 }

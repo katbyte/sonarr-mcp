@@ -280,20 +280,20 @@ func registerProfileTools(r *registry) {
 		return row
 	}
 	type definitionsOut struct {
-		pageOut
+		mcpregistry.PageOut
 		Definitions []definitionRow `json:"definitions" jsonschema:"best quality first"`
 	}
 	add(r, readTool, &mcp.Tool{
 		Name:        "qualitydefinition_list",
 		Description: "The quality definitions: for each quality (HDTV-720p, WEBDL-1080p, Bluray-2160p and the rest) the name it is given in file names and the size a release of it may be, in megabytes per minute of running time. A release rejected as too big or too small was measured against these.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in pageIn) (*mcp.CallToolResult, definitionsOut, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in mcpregistry.PageIn) (*mcp.CallToolResult, definitionsOut, error) {
 		res, err := client.GetQualityDefinition(ctx)
 		if err != nil {
 			return nil, definitionsOut{}, err
 		}
 		slices.SortStableFunc(res.Answer, func(a, b sonarr.QualityDefinitionResource) int { return b.Weight - a.Weight })
-		definitions, paged := pageRows(res.Answer, in)
-		out := definitionsOut{pageOut: paged, Definitions: make([]definitionRow, 0, len(definitions))}
+		definitions, paged := mcpregistry.Page(res.Answer, in)
+		out := definitionsOut{PageOut: paged, Definitions: make([]definitionRow, 0, len(definitions))}
 		for i := range definitions {
 			out.Definitions = append(out.Definitions, projectDefinition(&definitions[i]))
 		}
@@ -372,19 +372,19 @@ func registerProfileTools(r *registry) {
 		Name string `json:"name"`
 	}
 	type languagesOut struct {
-		pageOut
+		mcpregistry.PageOut
 		Languages []languageRow `json:"languages"`
 	}
 	add(r, readTool, &mcp.Tool{
 		Name:        "language_list",
 		Description: "The languages Sonarr knows, by the names a file's recorded languages and a custom format's language condition take.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in pageIn) (*mcp.CallToolResult, languagesOut, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in mcpregistry.PageIn) (*mcp.CallToolResult, languagesOut, error) {
 		res, err := client.GetLanguage(ctx)
 		if err != nil {
 			return nil, languagesOut{}, err
 		}
-		languages, paged := pageRows(res.Answer, in)
-		out := languagesOut{pageOut: paged, Languages: make([]languageRow, 0, len(languages))}
+		languages, paged := mcpregistry.Page(res.Answer, in)
+		out := languagesOut{PageOut: paged, Languages: make([]languageRow, 0, len(languages))}
 		for _, l := range languages {
 			out.Languages = append(out.Languages, languageRow{ID: l.Id, Name: l.Name})
 		}
@@ -402,13 +402,13 @@ func registerExclusionTools(r *registry) {
 		TvdbID sonarr.TvdbID `json:"tvdb_id"`
 	}
 	type listOut struct {
-		pageOut
+		mcpregistry.PageOut
 		Exclusions []exclusionRow `json:"exclusions"`
 	}
 	add(r, readTool, &mcp.Tool{
 		Name:        "exclusion_list",
 		Description: "The shows import lists are told never to add: the ones deleted with add_import_exclusion, or excluded by hand. A show an import list keeps not adding is usually here.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in pageIn) (*mcp.CallToolResult, listOut, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in mcpregistry.PageIn) (*mcp.CallToolResult, listOut, error) {
 		res, err := client.GetImportListExclusionPagedComplete(ctx, sonarr.GetImportListExclusionPagedOptions{})
 		if err != nil {
 			return nil, listOut{}, err
@@ -416,8 +416,8 @@ func registerExclusionTools(r *registry) {
 		slices.SortStableFunc(res.Items, func(a, b sonarr.ImportListExclusionResource) int {
 			return strings.Compare(strings.ToLower(a.Title), strings.ToLower(b.Title))
 		})
-		exclusions, paged := pageRows(res.Items, in)
-		out := listOut{pageOut: paged, Exclusions: make([]exclusionRow, 0, len(exclusions))}
+		exclusions, paged := mcpregistry.Page(res.Items, in)
+		out := listOut{PageOut: paged, Exclusions: make([]exclusionRow, 0, len(exclusions))}
 		for _, e := range exclusions {
 			out.Exclusions = append(out.Exclusions, exclusionRow{ID: e.Id, Title: e.Title, TvdbID: e.TvdbId})
 		}
@@ -665,19 +665,19 @@ func registerSystemTools(r *registry) {
 	}
 
 	type backupsOut struct {
-		pageOut
+		mcpregistry.PageOut
 		Backups []backupRow `json:"backups" jsonschema:"newest first"`
 	}
 	add(r, readTool, &mcp.Tool{
 		Name:        "backup_list",
 		Description: "The backups Sonarr holds of its database and settings, newest first: the scheduled ones, the ones made by hand, and the ones it makes before an update.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in pageIn) (*mcp.CallToolResult, backupsOut, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in mcpregistry.PageIn) (*mcp.CallToolResult, backupsOut, error) {
 		all, err := backups(ctx)
 		if err != nil {
 			return nil, backupsOut{}, err
 		}
-		rows, paged := pageRows(all, in)
-		out := backupsOut{pageOut: paged, Backups: make([]backupRow, 0, len(rows))}
+		rows, paged := mcpregistry.Page(all, in)
+		out := backupsOut{PageOut: paged, Backups: make([]backupRow, 0, len(rows))}
 		for i := range rows {
 			out.Backups = append(out.Backups, projectBackup(&rows[i]))
 		}
@@ -778,19 +778,19 @@ func registerSystemTools(r *registry) {
 		Fixed       []string `json:"fixed"              jsonschema:"what it fixes"`
 	}
 	type updatesOut struct {
-		pageOut
+		mcpregistry.PageOut
 		Updates []updateRow `json:"updates" jsonschema:"newest first"`
 	}
 	add(r, readTool, &mcp.Tool{
 		Name:        "server_updates",
 		Description: "The Sonarr releases on this server's branch, newest first: which one is running, which are newer, whether Sonarr can install them itself, and what each adds and fixes.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in pageIn) (*mcp.CallToolResult, updatesOut, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in mcpregistry.PageIn) (*mcp.CallToolResult, updatesOut, error) {
 		res, err := client.GetUpdate(ctx)
 		if err != nil {
 			return nil, updatesOut{}, err
 		}
-		updates, paged := pageRows(res.Answer, in)
-		out := updatesOut{pageOut: paged, Updates: make([]updateRow, 0, len(updates))}
+		updates, paged := mcpregistry.Page(res.Answer, in)
+		out := updatesOut{PageOut: paged, Updates: make([]updateRow, 0, len(updates))}
 		for _, u := range updates {
 			row := updateRow{Version: u.Version, Branch: u.Branch, Released: day(u.ReleaseDate.Time), Running: u.Installed, Installed: u.Installed || !u.InstalledOn.IsZero(), Latest: u.Latest, Installable: u.Installable}
 			if u.Changes != nil {
@@ -847,19 +847,19 @@ func registerSystemTools(r *registry) {
 		FreePercent float64 `json:"free_percent"`
 	}
 	type diskOut struct {
-		pageOut
+		mcpregistry.PageOut
 		Disks []diskRow `json:"disks"`
 	}
 	add(r, readTool, &mcp.Tool{
 		Name:        "server_disk_space",
 		Description: "The disks Sonarr can see - the ones its root folders and its own data are on - with the space free and in all on each.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in pageIn) (*mcp.CallToolResult, diskOut, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in mcpregistry.PageIn) (*mcp.CallToolResult, diskOut, error) {
 		res, err := client.GetDiskSpace(ctx)
 		if err != nil {
 			return nil, diskOut{}, err
 		}
-		disks, paged := pageRows(res.Answer, in)
-		out := diskOut{pageOut: paged, Disks: make([]diskRow, 0, len(disks))}
+		disks, paged := mcpregistry.Page(res.Answer, in)
+		out := diskOut{PageOut: paged, Disks: make([]diskRow, 0, len(disks))}
 		for _, d := range disks {
 			row := diskRow{Path: d.Path, Label: d.Label, Free: humanSize(d.FreeSpace), Total: humanSize(d.TotalSpace)}
 			if d.TotalSpace > 0 {
@@ -876,20 +876,20 @@ func registerSystemTools(r *registry) {
 		Written  string `json:"last_written"`
 	}
 	type logFilesOut struct {
-		pageOut
+		mcpregistry.PageOut
 		Files []logFileRow `json:"files" jsonschema:"newest first"`
 	}
 	add(r, readTool, &mcp.Tool{
 		Name:        "logfile_list",
 		Description: "Sonarr's log files on disk, newest first. They hold everything, debug and trace lines included when those are turned on, and go back further than log_list, which reads the warnings and errors Sonarr keeps in its database.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in pageIn) (*mcp.CallToolResult, logFilesOut, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in mcpregistry.PageIn) (*mcp.CallToolResult, logFilesOut, error) {
 		res, err := client.GetLogFile(ctx)
 		if err != nil {
 			return nil, logFilesOut{}, err
 		}
 		slices.SortStableFunc(res.Answer, func(a, b sonarr.LogFileResource) int { return b.LastWriteTime.Compare(a.LastWriteTime.Time) })
-		files, paged := pageRows(res.Answer, in)
-		out := logFilesOut{pageOut: paged, Files: make([]logFileRow, 0, len(files))}
+		files, paged := mcpregistry.Page(res.Answer, in)
+		out := logFilesOut{PageOut: paged, Files: make([]logFileRow, 0, len(files))}
 		for _, f := range files {
 			out.Files = append(out.Files, logFileRow{Filename: f.Filename, Written: stamp(f.LastWriteTime.Time)})
 		}
@@ -922,12 +922,13 @@ func registerSystemTools(r *registry) {
 		case err != nil:
 			return nil, logReadOut{}, err
 		}
-		defer func() { _ = res.HttpResponse.Body.Close() }()
+		body, _ := res.Reader()
+		defer func() { _ = body.Close() }()
 
 		keep := min(mcpregistry.LimitOr(in.Lines, 200), 2000)
 		want := strings.ToLower(in.Contains)
 		out := logReadOut{Filename: name}
-		lines := bufio.NewScanner(res.HttpResponse.Body)
+		lines := bufio.NewScanner(body)
 		lines.Buffer(make([]byte, 0, 64<<10), 4<<20)
 		for lines.Scan() {
 			line := lines.Text()
@@ -985,7 +986,7 @@ func registerSystemTools(r *registry) {
 	type browseIn struct {
 		Path  string `json:"path,omitempty"  jsonschema:"the folder to look in, as Sonarr sees it, e.g. /tv; default the top"`
 		Files bool   `json:"files,omitempty" jsonschema:"list the files in it as well as the folders"`
-		pageIn
+		mcpregistry.PageIn
 	}
 	type browseRow struct {
 		Name string `json:"name"`
@@ -996,7 +997,7 @@ func registerSystemTools(r *registry) {
 	type browseOut struct {
 		Path   string `json:"path"`
 		Parent string `json:"parent,omitempty"`
-		pageOut
+		mcpregistry.PageOut
 		Entries []browseRow `json:"entries" jsonschema:"folders first, then files"`
 	}
 	add(r, readTool, &mcp.Tool{
@@ -1021,7 +1022,7 @@ func registerSystemTools(r *registry) {
 			rows = append(rows, browseRow{Name: f.Name, Path: f.Path, Kind: "file", Size: humanSize(f.Size)})
 		}
 		out := browseOut{Path: strings.TrimSuffix(path, "/"), Parent: res.Parent}
-		out.Entries, out.pageOut = pageRows(rows, in.pageIn)
+		out.Entries, out.PageOut = mcpregistry.Page(rows, in.PageIn)
 
 		return nil, out, nil
 	})

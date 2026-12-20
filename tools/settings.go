@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/katbyte/pandorest/client"
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 )
 
@@ -18,7 +19,7 @@ import (
 func specMaps[S any](blanks []S) ([]map[string]any, error) {
 	out := make([]map[string]any, 0, len(blanks))
 	for i := range blanks {
-		m, err := asMap(blanks[i])
+		m, err := client.ToMap(blanks[i])
 		if err != nil {
 			return nil, err
 		}

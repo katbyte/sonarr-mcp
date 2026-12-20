@@ -35,9 +35,9 @@ NAME="${SONARR_TEST_CONTAINER:-sonarr-mcp-test}"
 PORT="${SONARR_TEST_PORT:-18989}"
 # the ports the suites' proxy, fake indexer and fake SABnzbd listen on, reached
 # from inside the container on host.docker.internal
-PROXY_PORT="${SONARR_TEST_PROXY_PORT:-18080}"
-INDEXER_PORT="${SONARR_TEST_INDEXER_PORT:-18081}"
-SAB_PORT="${SONARR_TEST_SAB_PORT:-18082}"
+PROXY_PORT="${SONARR_TEST_PROXY_PORT:-18380}"
+INDEXER_PORT="${SONARR_TEST_INDEXER_PORT:-18381}"
+SAB_PORT="${SONARR_TEST_SAB_PORT:-18382}"
 # not TMPDIR: on macOS that is /var/folders/..., which a Docker VM does not
 # share by default, and the bind mounts silently come up empty
 DATA="${SONARR_TEST_DATA:-${HOME}/.cache/sonarr-mcp/testenv/default}"

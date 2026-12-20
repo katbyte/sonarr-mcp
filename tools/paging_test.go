@@ -2,7 +2,6 @@ package tools
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"slices"
 	"strconv"
@@ -10,89 +9,6 @@ import (
 	"testing"
 	"time"
 )
-
-// A page is at most the limit asked for from the offset asked for, says how
-// many rows there are in all, and names where the next page starts only when
-// there is one. A limit of none is the default, and one past the cap is the
-// cap.
-func TestPageRows(t *testing.T) {
-	t.Parallel()
-
-	all := make([]int, 250)
-	for i := range all {
-		all[i] = i
-	}
-
-	for _, tt := range []struct {
-		name        string
-		in          pageIn
-		first, rows int
-		next        int
-	}{
-		{"no limit is the default", pageIn{}, 0, defaultLimit, defaultLimit},
-		{"a page from the middle", pageIn{Limit: 50, Offset: 100}, 100, 50, 150},
-		{"the last page names no next", pageIn{Limit: 100, Offset: 200}, 200, 50, 0},
-		{"a page that ends exactly at the end names no next", pageIn{Limit: 50, Offset: 200}, 200, 50, 0},
-		{"past the end is no rows and no next", pageIn{Limit: 10, Offset: 400}, 0, 0, 0},
-		{"before the start is the start", pageIn{Limit: 10, Offset: -5}, 0, 10, 10},
-		{"a limit below one is the default", pageIn{Limit: -1}, 0, defaultLimit, defaultLimit},
-	} {
-		rows, page := pageRows(all, tt.in)
-		if len(rows) != tt.rows || (tt.rows > 0 && rows[0] != tt.first) || page.Total != len(all) || page.NextOffset != tt.next {
-			t.Errorf("%s: %d rows from %v, total %d, next %d; want %d from %d, total %d, next %d", tt.name, len(rows), rows[:min(1, len(rows))], page.Total, page.NextOffset, tt.rows, tt.first, len(all), tt.next)
-		}
-	}
-
-	if limit, _ := (pageIn{Limit: 1 << 30}).args(); limit != maxLimit {
-		t.Errorf("a limit of a billion = %d, want the cap of %d", limit, maxLimit)
-	}
-	if rows, page := pageRows([]int(nil), pageIn{}); len(rows) != 0 || page.Total != 0 || page.NextOffset != 0 {
-		t.Errorf("an empty list = %v, %+v", rows, page)
-	}
-}
-
-// A listing Sonarr pages by page number is read from the offset asked for,
-// not from the start of the page that offset falls in: an offset that is not
-// a whole number of pages reads two of them and cuts to the rows wanted.
-func TestWindow(t *testing.T) {
-	t.Parallel()
-
-	const total = 25
-	var asked []string
-	fetch := func(page, size int) ([]int, int, error) {
-		asked = append(asked, strconv.Itoa(page)+"x"+strconv.Itoa(size))
-		var rows []int
-		for i := (page - 1) * size; i < min(page*size, total); i++ {
-			rows = append(rows, i)
-		}
-
-		return rows, total, nil
-	}
-
-	for _, tt := range []struct {
-		name  string
-		in    pageIn
-		want  []int
-		next  int
-		pages []string
-	}{
-		{"a whole page", pageIn{Limit: 10, Offset: 10}, []int{10, 11, 12, 13, 14, 15, 16, 17, 18, 19}, 20, []string{"2x10"}},
-		{"an offset inside a page", pageIn{Limit: 10, Offset: 7}, []int{7, 8, 9, 10, 11, 12, 13, 14, 15, 16}, 17, []string{"1x10", "2x10"}},
-		{"the last, short page", pageIn{Limit: 10, Offset: 20}, []int{20, 21, 22, 23, 24}, 0, []string{"3x10"}},
-		{"an offset inside the last page reads no page after it", pageIn{Limit: 10, Offset: 22}, []int{22, 23, 24}, 0, []string{"3x10"}},
-		{"past the end", pageIn{Limit: 10, Offset: 40}, nil, 0, []string{"5x10"}},
-	} {
-		asked = nil
-		rows, page, err := window(tt.in, fetch)
-		if err != nil || !slices.Equal(rows, tt.want) || page.Total != total || page.NextOffset != tt.next || page.Offset != tt.in.Offset || !slices.Equal(asked, tt.pages) {
-			t.Errorf("%s: rows %v, %+v, pages %v, %v; want rows %v, next %d, pages %v", tt.name, rows, page, asked, err, tt.want, tt.next, tt.pages)
-		}
-	}
-
-	if _, _, err := window(pageIn{}, func(int, int) ([]int, int, error) { return nil, 0, errors.New("down") }); err == nil {
-		t.Error("a listing that could not be read answered a page")
-	}
-}
 
 // Every list is paged the one way, so a client that has paged one can page
 // them all: it takes limit and offset, and answers total, offset and

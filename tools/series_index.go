@@ -35,9 +35,26 @@ import (
 const seriesIndexTTL = 2 * time.Minute
 
 type seriesIndex struct {
-	series []sonarr.SeriesResource
-	byID   map[sonarr.SeriesID]int
+	series []seriesEntry
 	read   time.Time
+}
+
+// seriesEntry is what the index keeps of a series: what a name is matched against. A large library read whole is tens of megabytes, and a match
+// reads its series again anyway.
+type seriesEntry struct {
+	ID       sonarr.SeriesID
+	Title    string
+	Year     int
+	TvdbID   sonarr.TvdbID
+	TmdbID   int
+	TvMazeID int
+	ImdbID   string
+	// Alternate are the scene and alternate titles Sonarr knows it by
+	Alternate []string
+}
+
+func entryOf(s *sonarr.SeriesResource) seriesEntry {
+	return seriesEntry{ID: s.Id, Title: s.Title, Year: s.Year, TvdbID: s.TvdbId, TmdbID: s.TmdbId, TvMazeID: s.TvMazeId, ImdbID: s.ImdbId, Alternate: alternateTitles(s)}
 }
 
 // seriesCache holds the one index.
@@ -69,17 +86,35 @@ func (c *seriesCache) get(ctx context.Context, client *sonarr.Client, fresh bool
 	if c.idx != nil && !fresh && time.Since(c.idx.read) < seriesIndexTTL {
 		return c.idx, nil
 	}
-	res, err := client.GetSeries(ctx, sonarr.GetSeriesOptions{})
-	if err != nil {
+
+	// each series is matched against only by what the index keeps, so the rest of it is let go as it is read
+	idx := &seriesIndex{read: time.Now()}
+	each := apiclient.EachItem(ctx, func(s sonarr.SeriesResource) error {
+		idx.series = append(idx.series, entryOf(&s))
+		return nil
+	})
+	if _, err := client.GetSeries(each, sonarr.GetSeriesOptions{}); err != nil {
 		return nil, err
-	}
-	idx := &seriesIndex{series: res.Answer, byID: map[sonarr.SeriesID]int{}, read: time.Now()}
-	for i := range idx.series {
-		idx.byID[idx.series[i].Id] = i
 	}
 	c.idx = idx
 
-	return idx, nil
+	return c.idx, nil
+}
+
+// read reads every series as it arrives, and makes the index again from them. The caller holds the lock.
+func (c *seriesCache) read(ctx context.Context, client *sonarr.Client) ([]sonarr.SeriesResource, error) {
+	var all []sonarr.SeriesResource
+	if _, err := client.GetSeries(apiclient.ListInto(ctx, &all), sonarr.GetSeriesOptions{}); err != nil {
+		return nil, err
+	}
+
+	idx := &seriesIndex{series: make([]seriesEntry, 0, len(all)), read: time.Now()}
+	for i := range all {
+		idx.series = append(idx.series, entryOf(&all[i]))
+	}
+	c.idx = idx
+
+	return all, nil
 }
 
 // allSeries returns every series in the library, sorted by title, read
@@ -87,11 +122,14 @@ func (c *seriesCache) get(ctx context.Context, client *sonarr.Client, fresh bool
 // own as downloads import, so the cached read is only for resolving names.
 // The fresh read replaces the cached one.
 func (r *registry) allSeries(ctx context.Context) ([]sonarr.SeriesResource, error) {
-	idx, err := r.seriesCache().get(ctx, r.client, true)
+	c := r.seriesCache()
+	c.mu.Lock()
+	out, err := c.read(ctx, r.client)
+	c.mu.Unlock()
 	if err != nil {
 		return nil, err
 	}
-	out := slices.Clone(idx.series)
+
 	slices.SortFunc(out, func(a, b sonarr.SeriesResource) int {
 		if c := strings.Compare(sortKey(&a), sortKey(&b)); c != 0 {
 			return c
@@ -131,8 +169,8 @@ type seriesMatch struct {
 	TvdbID sonarr.TvdbID   `json:"tvdb_id,omitempty"`
 }
 
-func matchOf(s *sonarr.SeriesResource) seriesMatch {
-	return seriesMatch{ID: s.Id, Title: s.Title, Year: s.Year, TvdbID: s.TvdbId}
+func matchOf(s *seriesEntry) seriesMatch {
+	return seriesMatch{ID: s.ID, Title: s.Title, Year: s.Year, TvdbID: s.TvdbID}
 }
 
 func (m seriesMatch) String() string {
@@ -166,7 +204,7 @@ func (r *registry) resolveSeries(ctx context.Context, ref string) (*sonarr.Serie
 		case found != nil:
 			// the index names it; the series itself is read now, since its
 			// statistics and settings may have changed since the index was
-			return r.seriesByID(ctx, found.Id)
+			return r.seriesByID(ctx, found.ID)
 		}
 	}
 
@@ -180,7 +218,7 @@ var (
 
 // match finds ref in the index: nil, nil when nothing matches, an error when
 // more than one series does.
-func (idx *seriesIndex) match(ref string) (*sonarr.SeriesResource, error) {
+func (idx *seriesIndex) match(ref string) (*seriesEntry, error) {
 	if m := providerRef.FindStringSubmatch(ref); m != nil {
 		return idx.matchProvider(strings.ToLower(m[1]), m[2])
 	}
@@ -196,7 +234,7 @@ func (idx *seriesIndex) match(ref string) (*sonarr.SeriesResource, error) {
 	var exact, prefix []int
 	for i := range idx.series {
 		s := &idx.series[i]
-		names := append([]string{s.Title}, alternateTitles(s)...)
+		names := append([]string{s.Title}, s.Alternate...)
 		hit := false
 		for _, n := range names {
 			n = normaliseTitle(n)
@@ -234,19 +272,19 @@ func (idx *seriesIndex) match(ref string) (*sonarr.SeriesResource, error) {
 	return nil, nil //nolint:nilnil // nothing matched, which the caller reports once it has read the library again
 }
 
-func (idx *seriesIndex) matchProvider(provider, id string) (*sonarr.SeriesResource, error) {
+func (idx *seriesIndex) matchProvider(provider, id string) (*seriesEntry, error) {
 	for i := range idx.series {
 		s := &idx.series[i]
 		var have string
 		switch provider {
 		case "tvdb":
-			have = strconv.Itoa(int(s.TvdbId))
+			have = strconv.Itoa(int(s.TvdbID))
 		case "tmdb":
-			have = strconv.Itoa(s.TmdbId)
+			have = strconv.Itoa(s.TmdbID)
 		case "tvmaze":
-			have = strconv.Itoa(s.TvMazeId)
+			have = strconv.Itoa(s.TvMazeID)
 		case "imdb":
-			have = s.ImdbId
+			have = s.ImdbID
 		}
 		if have != "" && have != "0" && strings.EqualFold(have, id) {
 			return new(*s), nil

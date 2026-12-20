@@ -8,6 +8,9 @@
 
 ### Changed
 
+- **The server holds far less memory.** A fifth less idle, a quarter less during a whole-library audit, and most is given back after.
+- **A value of the wrong kind is refused in plain words:** "priority takes a whole number, not text".
+- **A provider setting with choices takes a choice by name,** such as "High"; a number or a switch can be given as text.
 - **The licence is now AGPL-3.0.** Anyone who runs a changed copy for others over a network must share their changes.
 - **Built with Go 1.27.5, which closes a hole that let a forged certificate pass as real.**
 

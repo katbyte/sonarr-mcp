@@ -64,15 +64,19 @@ func (r *registry) episodesOf(ctx context.Context, seriesID sonarr.SeriesID, sea
 	if err != nil {
 		return nil, err
 	}
-	eps := res.Answer
+	sortEpisodes(res.Answer)
+
+	return res.Answer, nil
+}
+
+// sortEpisodes puts episodes in order: by season, then by episode.
+func sortEpisodes(eps []sonarr.EpisodeResource) {
 	slices.SortFunc(eps, func(a, b sonarr.EpisodeResource) int {
 		if a.SeasonNumber != b.SeasonNumber {
 			return a.SeasonNumber - b.SeasonNumber
 		}
 		return a.EpisodeNumber - b.EpisodeNumber
 	})
-
-	return eps, nil
 }
 
 var episodeRefRe = regexp.MustCompile(`(?i)^s?(\d{1,4})\s*[ex]\s*(\d{1,4})$`)
@@ -133,11 +137,11 @@ func registerEpisodeTools(r *registry) {
 		Series  string `json:"series"            jsonschema:"the series: title, Sonarr id or tvdb:<id>"`
 		Season  *int   `json:"season,omitempty"  jsonschema:"only this season; 0 is the specials"`
 		Missing bool   `json:"missing,omitempty" jsonschema:"only monitored episodes that have aired and have no file"`
-		pageIn
+		mcpregistry.PageIn
 	}
 	type listOut struct {
 		Series string `json:"series"`
-		pageOut
+		mcpregistry.PageOut
 		Episodes []episodeRow `json:"episodes"`
 	}
 	add(r, readTool, &mcp.Tool{
@@ -162,7 +166,7 @@ func registerEpisodeTools(r *registry) {
 			rows = append(rows, row)
 		}
 		out := listOut{Series: s.Title}
-		out.Episodes, out.pageOut = pageRows(rows, in.pageIn)
+		out.Episodes, out.PageOut = mcpregistry.Page(rows, in.PageIn)
 
 		return nil, out, nil
 	})
@@ -423,7 +427,7 @@ func registerEpisodeTools(r *registry) {
 		Days        int  `json:"days,omitempty"                jsonschema:"how many days ahead, default 7"`
 		PastDays    int  `json:"past_days,omitempty"           jsonschema:"how many days back to include as well, default 0"`
 		Unmonitored bool `json:"include_unmonitored,omitempty" jsonschema:"include episodes Sonarr is not monitoring"`
-		pageIn
+		mcpregistry.PageIn
 	}
 	type calendarRow struct {
 		AirDateUTC string          `json:"air_date_utc"`
@@ -438,7 +442,7 @@ func registerEpisodeTools(r *registry) {
 	type calendarOut struct {
 		From string `json:"from"`
 		To   string `json:"to"`
-		pageOut
+		mcpregistry.PageOut
 		Episodes []calendarRow `json:"episodes"`
 	}
 	add(r, readTool, &mcp.Tool{
@@ -468,7 +472,7 @@ func registerEpisodeTools(r *registry) {
 		}
 		slices.SortStableFunc(rows, func(a, b calendarRow) int { return strings.Compare(a.AirDateUTC, b.AirDateUTC) })
 		out := calendarOut{From: from.Format(time.DateOnly), To: to.Format(time.DateOnly)}
-		out.Episodes, out.pageOut = pageRows(rows, in.pageIn)
+		out.Episodes, out.PageOut = mcpregistry.Page(rows, in.PageIn)
 
 		return nil, out, nil
 	})

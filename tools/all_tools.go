@@ -310,6 +310,9 @@ func (r *registry) queued() *mcpregistry.Registry {
 			CleanAnswers:   answerLength,
 			LeaveAsIs:      handles,
 			BlankAddresses: sonarrSaid,
+			// most of what an idle server holds is its tools' schemas, so each is built when first called; the server is made with
+			// server.FixedTools, and TestCheckSchemas builds them all
+			SchemasOnFirstCall: true,
 		})
 	}
 

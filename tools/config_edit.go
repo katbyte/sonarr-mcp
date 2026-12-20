@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/katbyte/pandorest/client"
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -30,23 +31,23 @@ type configSection struct {
 func section[T any](name string, aliases []string, get func(ctx context.Context) (*T, error), put func(ctx context.Context, id int, body T) error) configSection {
 	return configSection{
 		name: name, aliases: aliases,
-		names: slices.DeleteFunc(propertyNames(reflect.TypeFor[T]()), func(n string) bool { return n == "id" }),
+		names: slices.DeleteFunc(client.Names[T](), func(n string) bool { return n == "id" }),
 		read: func(ctx context.Context) (map[string]any, error) {
 			body, err := get(ctx)
 			if err != nil {
 				return nil, err
 			}
-			return asMap(body)
+			return client.ToMap(body)
 		},
 		shape: func(settings map[string]any) (map[string]any, error) {
-			body, err := fromMap[T](settings)
+			body, err := client.FromMap[T](settings)
 			if err != nil {
 				return nil, err
 			}
-			return asMap(body)
+			return client.ToMap(body)
 		},
 		write: func(ctx context.Context, settings map[string]any) error {
-			body, err := fromMap[T](settings)
+			body, err := client.FromMap[T](settings)
 			if err != nil {
 				return err
 			}
@@ -173,7 +174,7 @@ func registerConfigEdit(r *registry) {
 		next := maps.Clone(cur)
 		var asked []string
 		for _, key := range slices.Sorted(maps.Keys(in.Set)) {
-			i := slices.IndexFunc(sec.names, func(n string) bool { return fold(n) == fold(key) })
+			i := slices.IndexFunc(sec.names, func(n string) bool { return client.SameSetting(n, key) })
 			if i < 0 {
 				return nil, editOut{}, fmt.Errorf("the %s section has no setting %q (it has: %s)", sec.name, key, strings.Join(sec.names, ", "))
 			}
@@ -282,7 +283,7 @@ func registerNamingPreview(r *registry) {
 		}
 		next := maps.Clone(cur)
 		for _, key := range slices.Sorted(maps.Keys(in.Set)) {
-			i := slices.IndexFunc(sec.names, func(n string) bool { return fold(n) == fold(key) })
+			i := slices.IndexFunc(sec.names, func(n string) bool { return client.SameSetting(n, key) })
 			if i < 0 {
 				return nil, previewOut{}, fmt.Errorf("the naming section has no setting %q (it has: %s)", key, strings.Join(sec.names, ", "))
 			}

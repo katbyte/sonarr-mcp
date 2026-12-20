@@ -4,8 +4,8 @@ go 1.27.0
 
 require (
 	github.com/gookit/color v1.6.3
-	github.com/katbyte/go-kt v0.9.3
-	github.com/katbyte/pandorest v0.15.0
+	github.com/katbyte/go-kt v0.9.9
+	github.com/katbyte/pandorest v0.17.0
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/viper v1.21.0

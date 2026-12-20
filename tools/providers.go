@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	mcpregistry "github.com/katbyte/go-kt/mcp/registry"
 	"github.com/katbyte/pandorest/client"
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -103,13 +104,13 @@ func registerProviderTools(r *registry) {
 		Settings          map[string]any `json:"settings"           jsonschema:"its URL, categories and the rest, without credentials"`
 	}
 	type indexersOut struct {
-		pageOut
+		mcpregistry.PageOut
 		Indexers []indexerRow `json:"indexers"`
 	}
 	add(r, readTool, &mcp.Tool{
 		Name:        "indexer_list",
 		Description: "The indexers Sonarr searches: each one's kind, whether it is used for RSS, automatic and interactive search, its priority, tags and settings (without credentials).",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in pageIn) (*mcp.CallToolResult, indexersOut, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in mcpregistry.PageIn) (*mcp.CallToolResult, indexersOut, error) {
 		res, err := sc.GetIndexer(ctx)
 		if err != nil {
 			return nil, indexersOut{}, err
@@ -118,8 +119,8 @@ func registerProviderTools(r *registry) {
 		if err != nil {
 			return nil, indexersOut{}, err
 		}
-		indexers, paged := pageRows(res.Answer, in)
-		out := indexersOut{pageOut: paged, Indexers: make([]indexerRow, 0, len(indexers))}
+		indexers, paged := mcpregistry.Page(res.Answer, in)
+		out := indexersOut{PageOut: paged, Indexers: make([]indexerRow, 0, len(indexers))}
 		for _, i := range indexers {
 			out.Indexers = append(out.Indexers, indexerRow{
 				ID: i.Id, Name: i.Name, Implementation: i.Implementation, Protocol: string(i.Protocol),
@@ -181,13 +182,13 @@ func registerProviderTools(r *registry) {
 		Settings        map[string]any `json:"settings"         jsonschema:"its host, port, category and the rest, without credentials"`
 	}
 	type clientsOut struct {
-		pageOut
+		mcpregistry.PageOut
 		Clients []clientRow `json:"download_clients"`
 	}
 	add(r, readTool, &mcp.Tool{
 		Name:        "downloadclient_list",
 		Description: "The download clients Sonarr sends releases to: each one's kind, whether it is enabled, its priority, whether Sonarr removes finished and failed downloads from it, its tags and settings (without credentials).",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in pageIn) (*mcp.CallToolResult, clientsOut, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in mcpregistry.PageIn) (*mcp.CallToolResult, clientsOut, error) {
 		res, err := sc.GetDownloadClient(ctx)
 		if err != nil {
 			return nil, clientsOut{}, err
@@ -196,8 +197,8 @@ func registerProviderTools(r *registry) {
 		if err != nil {
 			return nil, clientsOut{}, err
 		}
-		clients, paged := pageRows(res.Answer, in)
-		out := clientsOut{pageOut: paged, Clients: make([]clientRow, 0, len(clients))}
+		clients, paged := mcpregistry.Page(res.Answer, in)
+		out := clientsOut{PageOut: paged, Clients: make([]clientRow, 0, len(clients))}
 		for _, c := range clients {
 			out.Clients = append(out.Clients, clientRow{
 				ID: c.Id, Name: c.Name, Implementation: c.Implementation, Protocol: string(c.Protocol), Enabled: boolv(c.Enable),

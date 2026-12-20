@@ -13,6 +13,7 @@ import (
 
 	"github.com/katbyte/go-kt/mcp/acctest"
 	mcpregistry "github.com/katbyte/go-kt/mcp/registry"
+	"github.com/katbyte/go-kt/mcp/server"
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -119,7 +120,7 @@ func session(t *testing.T, f *fakeServer, opts Options) *mcp.ClientSession {
 		t.Fatal(err)
 	}
 	client.Client.HTTPClient = f.srv.Client()
-	srv := mcp.NewServer(&mcp.Implementation{Name: "t", Version: "0"}, nil)
+	srv := newServer()
 	opts.Toolsets = []string{"all"}
 	if _, err := RegisterAll(srv, client, opts); err != nil {
 		t.Fatal(err)
@@ -133,12 +134,17 @@ func session(t *testing.T, f *fakeServer, opts Options) *mcp.ClientSession {
 func hostRegistry(t *testing.T, r *registry) *mcp.ClientSession {
 	t.Helper()
 
-	srv := mcp.NewServer(&mcp.Implementation{Name: "t", Version: "0"}, nil)
+	srv := newServer()
 	if _, err := r.queued().Register(srv, mcpregistry.Selection{EnableDelete: true}); err != nil {
 		t.Fatal(err)
 	}
 
 	return connect(t, srv)
+}
+
+// newServer is an MCP server made as serve makes it, whose tools are built on their first call.
+func newServer() *mcp.Server {
+	return mcp.NewServer(&mcp.Implementation{Name: "t", Version: "0"}, &mcp.ServerOptions{Capabilities: server.FixedTools(), SchemaCache: mcp.NewSchemaCache()})
 }
 
 // connect opens an in-memory MCP client on a server.

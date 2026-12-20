@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	mcpregistry "github.com/katbyte/go-kt/mcp/registry"
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -218,10 +219,10 @@ func registerQueueTools(r *registry) {
 	type listIn struct {
 		Series string `json:"series,omitempty"      jsonschema:"only this series: title, Sonarr id or tvdb:<id>"`
 		Issues bool   `json:"issues_only,omitempty" jsonschema:"only the downloads that need a person: failed, paused, unable to import, warned about, or waiting too long"`
-		pageIn
+		mcpregistry.PageIn
 	}
 	type listOut struct {
-		pageOut
+		mcpregistry.PageOut
 		Downloads []queueRow `json:"downloads"`
 	}
 	add(r, readTool, &mcp.Tool{
@@ -255,7 +256,7 @@ func registerQueueTools(r *registry) {
 			rows = append(rows, projectQueue(q))
 		}
 		out := listOut{}
-		out.Downloads, out.pageOut = pageRows(rows, in.pageIn)
+		out.Downloads, out.PageOut = mcpregistry.Page(rows, in.PageIn)
 
 		return nil, out, nil
 	})
@@ -348,10 +349,10 @@ func registerHistoryTools(r *registry) {
 		Episode string   `json:"episode,omitempty" jsonschema:"with series: only this episode, S01E02"`
 		Events  []string `json:"events,omitempty"  jsonschema:"only these events: grabbed, imported, failed, deleted, renamed, ignored"`
 		Days    int      `json:"days,omitempty"    jsonschema:"only the last this many days"`
-		pageIn
+		mcpregistry.PageIn
 	}
 	type listOut struct {
-		pageOut
+		mcpregistry.PageOut
 		Entries []historyRow `json:"entries" jsonschema:"newest first"`
 	}
 	add(r, readTool, &mcp.Tool{
@@ -399,11 +400,11 @@ func registerHistoryTools(r *registry) {
 		// with no age asked for, Sonarr does the paging and says how many
 		// there are in all
 		if in.Days <= 0 {
-			records, paged, err := window(in.pageIn, fetch)
+			records, paged, err := mcpregistry.Window(in.PageIn, fetch)
 			if err != nil {
 				return nil, listOut{}, err
 			}
-			out := listOut{pageOut: paged, Entries: make([]historyRow, 0, len(records))}
+			out := listOut{PageOut: paged, Entries: make([]historyRow, 0, len(records))}
 			for i := range records {
 				out.Entries = append(out.Entries, projectHistory(&records[i]))
 			}
@@ -426,7 +427,7 @@ func registerHistoryTools(r *registry) {
 			rows = append(rows, projectHistory(&h))
 		}
 		out := listOut{}
-		out.Entries, out.pageOut = pageRows(rows, in.pageIn)
+		out.Entries, out.PageOut = mcpregistry.Page(rows, in.PageIn)
 
 		return nil, out, nil
 	})
@@ -457,10 +458,10 @@ func registerHistoryTools(r *registry) {
 
 	type blockIn struct {
 		Series string `json:"series,omitempty" jsonschema:"only this series: title, Sonarr id or tvdb:<id>"`
-		pageIn
+		mcpregistry.PageIn
 	}
 	type blockOut struct {
-		pageOut
+		mcpregistry.PageOut
 		Entries []blocklistRow `json:"entries" jsonschema:"newest first"`
 	}
 	add(r, readTool, &mcp.Tool{
@@ -487,8 +488,8 @@ func registerHistoryTools(r *registry) {
 		for i := range series {
 			titles[series[i].Id] = series[i].Title
 		}
-		items, paged := pageRows(res.Items, in.pageIn)
-		out := blockOut{pageOut: paged, Entries: make([]blocklistRow, 0, len(items))}
+		items, paged := mcpregistry.Page(res.Items, in.PageIn)
+		out := blockOut{PageOut: paged, Entries: make([]blocklistRow, 0, len(items))}
 		for _, b := range items {
 			out.Entries = append(out.Entries, blocklistRow{
 				ID: b.Id, Date: stamp(b.Date.Time), Series: titles[b.SeriesId], SourceTitle: b.SourceTitle, Quality: qualityName(b.Quality),

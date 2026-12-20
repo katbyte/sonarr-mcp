@@ -12,6 +12,7 @@ import (
 
 	mcpregistry "github.com/katbyte/go-kt/mcp/registry"
 	"github.com/katbyte/go-kt/parallel"
+	"github.com/katbyte/pandorest/client"
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -169,17 +170,24 @@ func (s *snapshot) filesOf(ctx context.Context, seriesID sonarr.SeriesID) ([]son
 		return f, nil
 	}
 
-	res, err := s.r.client.GetEpisodeFile(ctx, sonarr.GetEpisodeFileOptions{SeriesId: seriesID})
-	if err != nil {
+	// read as it arrives, and only what an audit looks at
+	var read []auditFile
+	if _, err := s.r.client.GetEpisodeFile(client.ListInto(ctx, &read), sonarr.GetEpisodeFileOptions{SeriesId: seriesID}); err != nil {
 		return nil, err
 	}
+
+	files := make([]sonarr.EpisodeFileResource, len(read))
+	for i := range read {
+		files[i] = read[i].record()
+	}
 	s.mu.Lock()
-	s.files[seriesID] = res.Answer
+	s.files[seriesID] = files
 	s.mu.Unlock()
 
-	return res.Answer, nil
+	return files, nil
 }
 
+// episodesOf are a series' episodes, in order, read once as filesOf reads files.
 func (s *snapshot) episodesOf(ctx context.Context, seriesID sonarr.SeriesID) ([]sonarr.EpisodeResource, error) {
 	s.mu.Lock()
 	e, ok := s.episodes[seriesID]
@@ -188,10 +196,16 @@ func (s *snapshot) episodesOf(ctx context.Context, seriesID sonarr.SeriesID) ([]
 		return e, nil
 	}
 
-	eps, err := s.r.episodesOf(ctx, seriesID, nil, false)
-	if err != nil {
+	var read []auditEpisode
+	if _, err := s.r.client.GetEpisode(client.ListInto(ctx, &read), sonarr.GetEpisodeOptions{SeriesId: seriesID, IncludeEpisodeFile: new(false)}); err != nil {
 		return nil, err
 	}
+
+	eps := make([]sonarr.EpisodeResource, len(read))
+	for i := range read {
+		eps[i] = read[i].record()
+	}
+	sortEpisodes(eps)
 	s.mu.Lock()
 	s.episodes[seriesID] = eps
 	s.mu.Unlock()

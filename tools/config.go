@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	mcpregistry "github.com/katbyte/go-kt/mcp/registry"
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -113,13 +114,13 @@ func registerConfigTools(r *registry) {
 	client := r.client
 
 	type profilesOut struct {
-		pageOut
+		mcpregistry.PageOut
 		Profiles []profileRow `json:"profiles"`
 	}
 	add(r, readTool, &mcp.Tool{
 		Name:        "profile_list",
 		Description: "The quality profiles: the qualities each allows, best first, the cutoff it upgrades to, whether it upgrades at all, the custom formats it scores and the scores it needs, and how many series are on it.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in pageIn) (*mcp.CallToolResult, profilesOut, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in mcpregistry.PageIn) (*mcp.CallToolResult, profilesOut, error) {
 		res, err := client.GetQualityProfile(ctx)
 		if err != nil {
 			return nil, profilesOut{}, err
@@ -132,8 +133,8 @@ func registerConfigTools(r *registry) {
 		for i := range series {
 			counts[series[i].QualityProfileId]++
 		}
-		profiles, paged := pageRows(res.Answer, in)
-		out := profilesOut{pageOut: paged, Profiles: make([]profileRow, 0, len(profiles))}
+		profiles, paged := mcpregistry.Page(res.Answer, in)
+		out := profilesOut{PageOut: paged, Profiles: make([]profileRow, 0, len(profiles))}
 		for i := range profiles {
 			out.Profiles = append(out.Profiles, projectProfile(&profiles[i], counts[profiles[i].Id]))
 		}
@@ -142,13 +143,13 @@ func registerConfigTools(r *registry) {
 	})
 
 	type tagsOut struct {
-		pageOut
+		mcpregistry.PageOut
 		Tags []tagRow `json:"tags"`
 	}
 	add(r, readTool, &mcp.Tool{
 		Name:        "tag_list",
 		Description: "Every tag and what uses it: which series carry it, and how many indexers, download clients, delay and release profiles, import lists, notifications and auto-tags are scoped by it.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in pageIn) (*mcp.CallToolResult, tagsOut, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in mcpregistry.PageIn) (*mcp.CallToolResult, tagsOut, error) {
 		details, err := client.GetTagDetail(ctx)
 		if err != nil {
 			return nil, tagsOut{}, err
@@ -177,7 +178,7 @@ func registerConfigTools(r *registry) {
 		}
 		slices.SortFunc(rows, func(a, b tagRow) int { return strings.Compare(a.Label, b.Label) })
 		out := tagsOut{}
-		out.Tags, out.pageOut = pageRows(rows, in)
+		out.Tags, out.PageOut = mcpregistry.Page(rows, in)
 
 		return nil, out, nil
 	})
@@ -293,13 +294,13 @@ func registerConfigTools(r *registry) {
 		Scores         map[string]int `json:"scores"         jsonschema:"the quality profiles that score it, with the score"`
 	}
 	type formatsOut struct {
-		pageOut
+		mcpregistry.PageOut
 		Formats []formatRow `json:"custom_formats"`
 	}
 	add(r, readTool, &mcp.Tool{
 		Name:        "customformat_list",
 		Description: "The custom formats: what each matches in a release or file, and which quality profiles score it and how.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in pageIn) (*mcp.CallToolResult, formatsOut, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in mcpregistry.PageIn) (*mcp.CallToolResult, formatsOut, error) {
 		formats, err := client.GetCustomFormat(ctx)
 		if err != nil {
 			return nil, formatsOut{}, err
@@ -308,8 +309,8 @@ func registerConfigTools(r *registry) {
 		if err != nil {
 			return nil, formatsOut{}, err
 		}
-		listed, paged := pageRows(formats.Answer, in)
-		out := formatsOut{pageOut: paged, Formats: make([]formatRow, 0, len(listed))}
+		listed, paged := mcpregistry.Page(formats.Answer, in)
+		out := formatsOut{PageOut: paged, Formats: make([]formatRow, 0, len(listed))}
 		for _, f := range listed {
 			row := formatRow{ID: f.Id, Name: f.Name, Scores: map[string]int{}}
 			for _, spec := range f.Specifications {
@@ -336,13 +337,13 @@ func registerConfigTools(r *registry) {
 	})
 
 	type foldersOut struct {
-		pageOut
+		mcpregistry.PageOut
 		RootFolders []rootFolderRow `json:"root_folders"`
 	}
 	add(r, readTool, &mcp.Tool{
 		Name:        "rootfolder_list",
 		Description: "The root folders series live in: whether Sonarr can reach each, its free space, how many series are in it, and the folders in it Sonarr does not know as a series.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in pageIn) (*mcp.CallToolResult, foldersOut, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in mcpregistry.PageIn) (*mcp.CallToolResult, foldersOut, error) {
 		res, err := client.GetRootFolder(ctx)
 		if err != nil {
 			return nil, foldersOut{}, err
@@ -351,8 +352,8 @@ func registerConfigTools(r *registry) {
 		if err != nil {
 			return nil, foldersOut{}, err
 		}
-		folders, paged := pageRows(res.Answer, in)
-		out := foldersOut{pageOut: paged, RootFolders: make([]rootFolderRow, 0, len(folders))}
+		folders, paged := mcpregistry.Page(res.Answer, in)
+		out := foldersOut{PageOut: paged, RootFolders: make([]rootFolderRow, 0, len(folders))}
 		for _, f := range folders {
 			out.RootFolders = append(out.RootFolders, projectRootFolder(&f, series))
 		}

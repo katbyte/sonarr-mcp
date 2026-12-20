@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	mcpregistry "github.com/katbyte/go-kt/mcp/registry"
 	"github.com/katbyte/pandorest/client"
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -136,47 +137,9 @@ func asObject(v any) map[string]any {
 	return m
 }
 
-// fold is a name as names are compared: without case, and with the
-// underscores a caller writing snake_case puts in.
-func fold(s string) string {
-	return strings.ToLower(strings.ReplaceAll(strings.TrimSpace(s), "_", ""))
-}
-
-// fromMap makes the SDK's type of a record held as its JSON form.
-func fromMap[T any](m map[string]any) (T, error) {
-	var out T
-	raw, err := json.Marshal(m)
-	if err != nil {
-		return out, err
-	}
-	if err := json.Unmarshal(raw, &out); err != nil {
-		// the decoder names the field and the kind of value it takes
-		if te, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
-			return out, fmt.Errorf("%s takes a %s, not a %s", te.Field, te.Type, te.Value)
-		}
-		return out, err
-	}
-
-	return out, nil
-}
-
-// propertyNames are the properties a record of a type has, by their JSON
-// names, sorted.
-func propertyNames(t reflect.Type) []string {
-	var names []string
-	for f := range t.Fields() {
-		if name, _, _ := strings.Cut(f.Tag.Get("json"), ","); name != "" && name != "-" {
-			names = append(names, name)
-		}
-	}
-	slices.Sort(names)
-
-	return names
-}
-
 // settable are the properties of a record's type that set may change.
 func settable[T any]() []string {
-	return slices.DeleteFunc(propertyNames(reflect.TypeFor[T]()), func(name string) bool { return recordLocked[name] || recordNoise[name] })
+	return slices.DeleteFunc(client.Names[T](), func(name string) bool { return recordLocked[name] || recordNoise[name] })
 }
 
 // fieldSecret reports whether one of a provider's settings is a credential.
@@ -313,7 +276,7 @@ func (k *recordKind[T]) all(ctx context.Context) ([]map[string]any, error) {
 	}
 	out := make([]map[string]any, 0, len(list))
 	for i := range list {
-		m, err := asMap(list[i])
+		m, err := client.ToMap(list[i])
 		if err != nil {
 			return nil, err
 		}
@@ -391,7 +354,7 @@ func (k *recordKind[T]) apply(ctx context.Context, r *registry, base, set, setti
 	rec := maps.Clone(base)
 	allowed := settable[T]()
 	for _, key := range slices.Sorted(maps.Keys(set)) {
-		i := slices.IndexFunc(allowed, func(name string) bool { return fold(name) == fold(key) })
+		i := slices.IndexFunc(allowed, func(name string) bool { return client.SameSetting(name, key) })
 		if i < 0 {
 			return none, nil, fmt.Errorf("%s has no property %q (it has: %s)", k.one, key, strings.Join(allowed, ", "))
 		}
@@ -412,10 +375,10 @@ func (k *recordKind[T]) apply(ctx context.Context, r *registry, base, set, setti
 		}
 	}
 
-	if typed, err = fromMap[T](rec); err != nil {
+	if typed, err = client.FromMap[T](rec); err != nil {
 		return none, nil, err
 	}
-	after, err := asMap(typed)
+	after, err := client.ToMap(typed)
 	if err != nil {
 		return none, nil, err
 	}
@@ -492,7 +455,10 @@ func (k *recordKind[T]) conditions(ctx context.Context, given any) (any, error) 
 			return nil, errors.New("a condition is an object: its implementation, a name and its settings")
 		}
 		impl := asString(want["implementation"])
-		i := slices.IndexFunc(blanks, func(b map[string]any) bool { name := asString(b["implementation"]); return fold(name) == fold(impl) })
+		i := slices.IndexFunc(blanks, func(b map[string]any) bool {
+			name := asString(b["implementation"])
+			return client.SameSetting(name, impl)
+		})
 		if i < 0 {
 			return nil, fmt.Errorf("no kind of condition %q (have: %s)", impl, strings.Join(kinds, ", "))
 		}
@@ -521,12 +487,11 @@ func (k *recordKind[T]) conditions(ctx context.Context, given any) (any, error) 
 	return out, nil
 }
 
-// setFieldValues sets a provider's own settings by name. A name it does not
-// have is refused with the ones it has, credentials among them, since those
-// are set here too.
+// setFieldValues sets a provider's own settings by name, each value made what its setting holds: a choice by its name, a number or a switch
+// from text. A name it does not have is refused with the ones it has, credentials among them, since those are set here too.
 func setFieldValues(one string, fields []map[string]any, settings map[string]any) error {
 	for _, key := range slices.Sorted(maps.Keys(settings)) {
-		i := slices.IndexFunc(fields, func(f map[string]any) bool { name := asString(f["name"]); return fold(name) == fold(key) })
+		i := slices.IndexFunc(fields, func(f map[string]any) bool { name := asString(f["name"]); return client.SameSetting(name, key) })
 		if i < 0 {
 			names := make([]string, 0, len(fields))
 			for _, f := range fields {
@@ -535,7 +500,12 @@ func setFieldValues(one string, fields []map[string]any, settings map[string]any
 			}
 			return fmt.Errorf("%s has no setting %q (it has: %s)", one, key, strings.Join(names, ", "))
 		}
-		fields[i]["value"] = settings[key]
+
+		value, err := client.SettingValue(asString(fields[i]["type"]), choicesOf(fields[i]), settings[key])
+		if err != nil {
+			return fmt.Errorf("%s setting %s: %w", one, asString(fields[i]["name"]), err)
+		}
+		fields[i]["value"] = value
 	}
 
 	return nil
@@ -615,7 +585,7 @@ func shown(v any) string {
 // The arguments and answers the record tools share.
 type (
 	recordsOut struct {
-		pageOut
+		mcpregistry.PageOut
 		Items []map[string]any `json:"items" jsonschema:"each as Sonarr holds it, by its own names for the properties: what set takes"`
 	}
 	recordOut struct {
@@ -655,7 +625,7 @@ type (
 		Settings []map[string]any `json:"settings" jsonschema:"the settings one of this kind takes: each one's name, what it is for, its kind of value, its default and its choices"`
 	}
 	recordKindsOut struct {
-		pageOut
+		mcpregistry.PageOut
 		Kinds []recordKindRow `json:"kinds"`
 	}
 )
@@ -668,7 +638,7 @@ func registerRecords[T any](r *registry, k recordKind[T]) {
 	}
 
 	if k.listSays != "" {
-		add(r, readTool, &mcp.Tool{Name: k.prefix + "_list", Description: k.listSays}, func(ctx context.Context, _ *mcp.CallToolRequest, in pageIn) (*mcp.CallToolResult, recordsOut, error) {
+		add(r, readTool, &mcp.Tool{Name: k.prefix + "_list", Description: k.listSays}, func(ctx context.Context, _ *mcp.CallToolRequest, in mcpregistry.PageIn) (*mcp.CallToolResult, recordsOut, error) {
 			all, err := k.all(ctx)
 			if err != nil {
 				return nil, recordsOut{}, err
@@ -677,8 +647,8 @@ func registerRecords[T any](r *registry, k recordKind[T]) {
 			if err != nil {
 				return nil, recordsOut{}, err
 			}
-			rows, paged := pageRows(all, in)
-			out := recordsOut{pageOut: paged, Items: make([]map[string]any, 0, len(rows))}
+			rows, paged := mcpregistry.Page(all, in)
+			out := recordsOut{PageOut: paged, Items: make([]map[string]any, 0, len(rows))}
 			for _, rec := range rows {
 				out.Items = append(out.Items, recordRow(rec, tags))
 			}
@@ -688,15 +658,15 @@ func registerRecords[T any](r *registry, k recordKind[T]) {
 	}
 
 	if k.kindsSays != "" {
-		add(r, readTool, &mcp.Tool{Name: k.prefix + "_kinds", Description: k.kindsSays}, func(ctx context.Context, _ *mcp.CallToolRequest, in pageIn) (*mcp.CallToolResult, recordKindsOut, error) {
+		add(r, readTool, &mcp.Tool{Name: k.prefix + "_kinds", Description: k.kindsSays}, func(ctx context.Context, _ *mcp.CallToolRequest, in mcpregistry.PageIn) (*mcp.CallToolResult, recordKindsOut, error) {
 			blanks, err := k.kinds(ctx)
 			if err != nil {
 				return nil, recordKindsOut{}, err
 			}
-			rows, paged := pageRows(blanks, in)
-			out := recordKindsOut{pageOut: paged, Kinds: make([]recordKindRow, 0, len(rows))}
+			rows, paged := mcpregistry.Page(blanks, in)
+			out := recordKindsOut{PageOut: paged, Kinds: make([]recordKindRow, 0, len(rows))}
 			for i := range rows {
-				m, err := asMap(rows[i])
+				m, err := client.ToMap(rows[i])
 				if err != nil {
 					return nil, recordKindsOut{}, err
 				}
@@ -710,7 +680,7 @@ func registerRecords[T any](r *registry, k recordKind[T]) {
 
 	// what a write answers: the record as Sonarr holds it once written
 	answer := func(ctx context.Context, written *T, changed []string) (recordOut, error) {
-		m, err := asMap(written)
+		m, err := client.ToMap(written)
 		if err != nil {
 			return recordOut{}, err
 		}
@@ -834,7 +804,7 @@ func registerRecords[T any](r *registry, k recordKind[T]) {
 					if len(k.on(rec)) == 0 {
 						continue
 					}
-					typed, err := fromMap[T](rec)
+					typed, err := client.FromMap[T](rec)
 					if err != nil {
 						return nil, recordTestOut{}, err
 					}
@@ -852,7 +822,7 @@ func registerRecords[T any](r *registry, k recordKind[T]) {
 			if err != nil {
 				return nil, recordTestOut{}, err
 			}
-			rec, err := fromMap[T](cur)
+			rec, err := client.FromMap[T](cur)
 			if err != nil {
 				return nil, recordTestOut{}, err
 			}
@@ -867,7 +837,7 @@ func registerRecords[T any](r *registry, k recordKind[T]) {
 // for a provider, and the kind's own blank otherwise.
 func (k *recordKind[T]) start(ctx context.Context, kind string) (map[string]any, error) {
 	if k.kinds == nil {
-		return asMap(k.blank())
+		return client.ToMap(k.blank())
 	}
 	blanks, err := k.kinds(ctx)
 	if err != nil {
@@ -875,12 +845,12 @@ func (k *recordKind[T]) start(ctx context.Context, kind string) (map[string]any,
 	}
 	names := make([]string, 0, len(blanks))
 	for i := range blanks {
-		m, err := asMap(blanks[i])
+		m, err := client.ToMap(blanks[i])
 		if err != nil {
 			return nil, err
 		}
 		impl := asString(m["implementation"])
-		if kind != "" && fold(impl) == fold(kind) {
+		if kind != "" && client.SameSetting(impl, kind) {
 			delete(m, "id")
 			if k.defaults != nil {
 				k.defaults(m)
@@ -903,7 +873,7 @@ func (k *recordKind[T]) start(ctx context.Context, kind string) (map[string]any,
 // saves an edit with force untried. So it goes in switched off, and an edit
 // switches it on.
 func (k *recordKind[T]) forced(ctx context.Context, rec T) (*T, error) {
-	off, err := asMap(rec)
+	off, err := client.ToMap(rec)
 	if err != nil {
 		return nil, err
 	}
@@ -911,7 +881,7 @@ func (k *recordKind[T]) forced(ctx context.Context, rec T) (*T, error) {
 	for _, name := range on {
 		off[name] = false
 	}
-	typed, err := fromMap[T](off)
+	typed, err := client.FromMap[T](off)
 	if err != nil {
 		return nil, err
 	}
@@ -920,14 +890,14 @@ func (k *recordKind[T]) forced(ctx context.Context, rec T) (*T, error) {
 		return made, err
 	}
 
-	added, err := asMap(made)
+	added, err := client.ToMap(made)
 	if err != nil {
 		return nil, err
 	}
 	for _, name := range on {
 		added[name] = true
 	}
-	if typed, err = fromMap[T](added); err != nil {
+	if typed, err = client.FromMap[T](added); err != nil {
 		return nil, err
 	}
 	saved, err := k.update(ctx, recordID(added), typed, true)
@@ -974,21 +944,31 @@ func describeFields(fields []map[string]any) []map[string]any {
 		if fieldSecret(f) {
 			row["credential"] = true
 		}
-		if options := asList(f["selectOptions"]); len(options) > 0 {
+		if options := choicesOf(f); len(options) > 0 {
 			choices := make([]map[string]any, 0, len(options))
-			for _, o := range options {
-				if opt, ok := o.(map[string]any); ok {
-					// a choice's value is a number, and the client's record of it leaves out a 0, as the first choice often is
-					value := opt["value"]
-					if value == nil {
-						value = 0
-					}
-					choices = append(choices, map[string]any{"value": value, "name": opt["name"]})
-				}
+			for _, c := range options {
+				choices = append(choices, map[string]any{"value": c.Value, "name": c.Name})
 			}
 			row["options"] = choices
 		}
 		out = append(out, row)
+	}
+
+	return out
+}
+
+// choicesOf are the choices a setting that takes one of a list offers, each with its name and the value sent for it.
+func choicesOf(field map[string]any) []client.Choice {
+	var out []client.Choice
+	for _, o := range asList(field["selectOptions"]) {
+		if opt, ok := o.(map[string]any); ok {
+			// a choice's value is a number, and the client's record of it leaves out a 0, as the first choice often is
+			value := opt["value"]
+			if value == nil {
+				value = 0
+			}
+			out = append(out, client.Choice{Name: asString(opt["name"]), Value: value})
+		}
 	}
 
 	return out

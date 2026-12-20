@@ -434,7 +434,9 @@ func (s Sweep) arguments(ctx context.Context, op *definitions.Operation, c Case)
 		return nil, errors.New("the client has no such method")
 	}
 	mt := method.Type()
-	args := []reflect.Value{reflect.ValueOf(ctx)}
+
+	// the sweep reads each answer raw as well as decoded, so the client keeps it
+	args := []reflect.Value{reflect.ValueOf(client.KeepAnswers(ctx))}
 
 	if op.Call != nil {
 		// a call's arguments in order: the case's, the fixtures' by name, and otherwise the zero value, which one the server

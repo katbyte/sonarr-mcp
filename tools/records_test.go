@@ -3,12 +3,14 @@ package tools
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 
+	apiclient "github.com/katbyte/pandorest/client"
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 )
 
@@ -110,7 +112,7 @@ func TestRecordAdd(t *testing.T) {
 		{map[string]any{"kind": "Jackett"}, []string{`no kind of indexer "Jackett"`, "Newznab"}},
 		{map[string]any{"kind": "Newznab", "settings": map[string]any{"url": "x"}}, []string{`no setting "url"`, "baseUrl", "apiKey", "categories"}},
 		{map[string]any{"kind": "Newznab", "set": map[string]any{"rss": true}}, []string{`no property "rss"`, "enableRss", "priority"}},
-		{map[string]any{"kind": "Newznab", "set": map[string]any{"priority": "high"}}, []string{"takes a int, not a string"}},
+		{map[string]any{"kind": "Newznab", "set": map[string]any{"priority": "high"}}, []string{"priority takes a whole number, not text"}},
 		{map[string]any{"kind": "Newznab", "set": map[string]any{"implementation": "Torznab"}}, []string{`no property "implementation"`}},
 	} {
 		msg := mustFail(t, cs, "indexer_add", c.args)
@@ -289,7 +291,7 @@ func TestConfigEdit(t *testing.T) {
 		want string
 	}{
 		{map[string]any{"section": "naming", "set": map[string]any{"rename": true}}, `no setting "rename" (it has: `},
-		{map[string]any{"section": "naming", "set": map[string]any{"renameEpisodes": "yes"}}, "takes a bool, not a string"},
+		{map[string]any{"section": "naming", "set": map[string]any{"renameEpisodes": "yes"}}, "renameEpisodes takes true or false, not text"},
 		{map[string]any{"section": "naming", "set": map[string]any{}}, "nothing to change"},
 		{map[string]any{"section": "quality", "set": map[string]any{"a": 1}}, "section must be naming"},
 	} {
@@ -465,7 +467,7 @@ func TestRecordTestAllWhenOneThrows(t *testing.T) {
 func TestKindChoiceWorthZero(t *testing.T) {
 	t.Parallel()
 
-	kind, err := asMap(sonarr.IndexerResource{Fields: []sonarr.Field{{Name: "failDownloads", Type: "select", SelectOptions: []sonarr.SelectOption{{Value: 0, Name: "Executables"}, {Value: 1, Name: "Potentially Dangerous"}}}}})
+	kind, err := apiclient.ToMap(sonarr.IndexerResource{Fields: []sonarr.Field{{Name: "failDownloads", Type: "select", SelectOptions: []sonarr.SelectOption{{Value: 0, Name: "Executables"}, {Value: 1, Name: "Potentially Dangerous"}}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -477,5 +479,32 @@ func TestKindChoiceWorthZero(t *testing.T) {
 	choices, ok := settings[0]["options"].([]map[string]any)
 	if !ok || len(choices) != 2 || choices[0]["value"] != 0 || choices[0]["name"] != "Executables" || fmt.Sprint(choices[1]["value"]) != "1" {
 		t.Errorf("choices = %v, want Executables as 0 and Potentially Dangerous as 1", choices)
+	}
+}
+
+// A setting is sent as what it holds: a choice by its name, and a number or a switch given as text.
+func TestSettingValues(t *testing.T) {
+	t.Parallel()
+
+	kind, err := apiclient.ToMap(sonarr.IndexerResource{Fields: []sonarr.Field{{Name: "failDownloads", Type: "select", SelectOptions: []sonarr.SelectOption{{Value: 0, Name: "Executables"}, {Value: 1, Name: "Potentially Dangerous"}}}, {Name: "minimumSeeders", Type: "number"}, {Name: "rssEnabled", Type: "checkbox"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fields := fieldsOf(kind)
+	if err := setFieldValues("an indexer", fields, map[string]any{"fail_downloads": "executables", "minimumSeeders": "3", "rssEnabled": "true"}); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, f := range fields {
+		got[asString(f["name"])] = fmt.Sprintf("%v %T", f["value"], f["value"])
+	}
+	if want := map[string]string{"failDownloads": "0 int", "minimumSeeders": "3 float64", "rssEnabled": "true bool"}; !maps.Equal(got, want) {
+		t.Errorf("the settings = %v, want %v", got, want)
+	}
+
+	err = setFieldValues("an indexer", fieldsOf(kind), map[string]any{"failDownloads": "everything"})
+	if err == nil || !strings.Contains(err.Error(), `"everything" is not one of: Executables, Potentially Dangerous`) {
+		t.Errorf("a choice there is not = %v", err)
 	}
 }

@@ -49,17 +49,17 @@ func TestHostAndDataDir(t *testing.T) {
 // default when it named nothing, and a port that is no number is said.
 func TestPortFrom(t *testing.T) {
 	t.Setenv("SONARR_TEST_INDEXER_PORT", "")
-	if n, err := portFrom("TEST_INDEXER_PORT", 18081); err != nil || n != 18081 {
+	if n, err := portFrom("TEST_INDEXER_PORT", 18381); err != nil || n != 18381 {
 		t.Errorf("unset = %d, %v", n, err)
 	}
 
 	t.Setenv("SONARR_TEST_INDEXER_PORT", "19000")
-	if n, err := portFrom("TEST_INDEXER_PORT", 18081); err != nil || n != 19000 {
+	if n, err := portFrom("TEST_INDEXER_PORT", 18381); err != nil || n != 19000 {
 		t.Errorf("set = %d, %v", n, err)
 	}
 
 	t.Setenv("SONARR_TEST_INDEXER_PORT", "nope")
-	if _, err := portFrom("TEST_INDEXER_PORT", 18081); err == nil || !strings.Contains(err.Error(), "SONARR_TEST_INDEXER_PORT") {
+	if _, err := portFrom("TEST_INDEXER_PORT", 18381); err == nil || !strings.Contains(err.Error(), "SONARR_TEST_INDEXER_PORT") {
 		t.Errorf("a port that is no number = %v", err)
 	}
 }

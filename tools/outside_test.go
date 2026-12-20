@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
-	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -118,9 +117,9 @@ func TestEveryHandleIsAnAnswersField(t *testing.T) {
 
 	// three are never a tool's field: a settings record is answered as a map by Sonarr's own names, so each is held to being a name Sonarr has
 	underKeys := map[string][]string{
-		"rootFolderPath": propertyNames(reflect.TypeFor[sonarr.ImportListResource]()),
-		"remotePath":     propertyNames(reflect.TypeFor[sonarr.RemotePathMappingResource]()),
-		"localPath":      propertyNames(reflect.TypeFor[sonarr.RemotePathMappingResource]()),
+		"rootFolderPath": client.Names[sonarr.ImportListResource](),
+		"remotePath":     client.Names[sonarr.RemotePathMappingResource](),
+		"localPath":      client.Names[sonarr.RemotePathMappingResource](),
 	}
 	for name, names := range underKeys {
 		if !slices.Contains(names, name) {
@@ -354,7 +353,7 @@ func TestATraceShowsNoCredential(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := mcp.NewServer(&mcp.Implementation{Name: "t", Version: "0"}, nil)
+	srv := newServer()
 	if _, err := RegisterAll(srv, sc, Options{Toolsets: []string{"all"}}); err != nil {
 		t.Fatal(err)
 	}

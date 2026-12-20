@@ -29,13 +29,16 @@
 // is also embedded, so res.Answer.Name may be read as res.Name, a zero record
 // when nothing was answered, and Record() hands it back by value with an
 // error when none came. HttpResponse is set whenever the server answered,
-// including alongside an error. An operation that answers a file has no
-// Answer: WriteTo(w) copies the file out and closes the body, Bytes(limit)
-// reads it whole up to a size, Reader() hands the body over with its content
-// type, ContentLength() and Filename() say what the server said of it, and
-// the body is also still in HttpResponse.Body. A status the operation does
-// not document is an error: client.StatusCode reads the status from it, and
-// IsNotFound and the other Is helpers say which it is.
+// including alongside an error. Once decoded into Answer, its body is let go
+// so a large answer is not held twice, and reading it fails saying so; a call
+// whose context is client.KeepAnswers(ctx) keeps it. An operation that
+// answers a file has no Answer: WriteTo(w) copies the file out and closes the
+// body, Bytes(limit) reads it whole up to a size, Reader() hands the body
+// over with its content type, ContentLength() and Filename() say what the
+// server said of it, and the body is also still in HttpResponse.Body. A
+// status the operation does not document is an error: client.StatusCode
+// reads the status from it, and IsNotFound and the other Is helpers say which
+// it is.
 //
 // A list operation, one whose options page with Page and PageSize, also has a
 // <Name>Complete method that loads every result, and a <Name>Each that

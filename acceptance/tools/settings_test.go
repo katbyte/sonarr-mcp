@@ -142,10 +142,11 @@ func TestDownloadClientAddEditDelete(t *testing.T) {
 	t.Cleanup(func() { _, _ = invoke("downloadclient_delete", map[string]any{"which": name, "confirm": true}) })
 	out := call(t, "downloadclient_add", map[string]any{
 		"kind": "Sabnzbd", "name": name, "set": map[string]any{"priority": 5},
-		"settings": map[string]any{"host": sab.Host(), "port": sab.Port(), "apiKey": testenv.FakeKey, "tvCategory": sab.Category(), "useSsl": false},
+		"settings": map[string]any{"host": sab.Host(), "port": sab.Port(), "apiKey": testenv.FakeKey, "tvCategory": sab.Category(), "useSsl": "false", "recentTvPriority": "High"},
 	})
+	// a choice is set by its name, and a switch from text
 	rec := record(t, out)
-	if own := acctest.Object(t, rec["settings"], "settings"); acctest.Str(rec["name"]) != name || acctest.NumOr0(rec["priority"]) != 5 || acctest.Str(own["tvCategory"]) != sab.Category() || own["apiKey"] != nil {
+	if own := acctest.Object(t, rec["settings"], "settings"); acctest.Str(rec["name"]) != name || acctest.NumOr0(rec["priority"]) != 5 || acctest.Str(own["tvCategory"]) != sab.Category() || own["apiKey"] != nil || acctest.NumOr0(own["recentTvPriority"]) != 1 {
 		t.Errorf("the client added = %v", rec)
 	}
 	// it is on unless said otherwise, as Sonarr's own page adds one
@@ -154,9 +155,12 @@ func TestDownloadClientAddEditDelete(t *testing.T) {
 		t.Errorf("downloadclient_list = %v", listed)
 	}
 
-	edited := call(t, "downloadclient_edit", map[string]any{"which": name, "set": map[string]any{"enable": false, "removeCompletedDownloads": false}})
-	if !changedWith(edited, "enable: true -> false") || !changedWith(edited, "removeCompletedDownloads:") {
+	edited := call(t, "downloadclient_edit", map[string]any{"which": name, "set": map[string]any{"enable": false, "removeCompletedDownloads": false}, "settings": map[string]any{"recentTvPriority": "force"}})
+	if !changedWith(edited, "enable: true -> false") || !changedWith(edited, "removeCompletedDownloads:") || !changedWith(edited, "recentTvPriority: 1 -> 2") {
 		t.Errorf("downloadclient_edit = %v", edited)
+	}
+	if msg := callErr(t, "downloadclient_edit", map[string]any{"which": name, "settings": map[string]any{"recentTvPriority": "urgent"}}); !strings.Contains(msg, `"urgent" is not one of: `) || !strings.Contains(msg, "High") {
+		t.Errorf("a choice there is not = %s", msg)
 	}
 	deletes(t, "downloadclient_delete", name, name)
 }
@@ -588,7 +592,7 @@ func TestConfigEdit(t *testing.T) {
 	if msg := callErr(t, "config_edit", map[string]any{"section": "mediamanagement", "set": map[string]any{"recycleDays": 3}}); !strings.Contains(msg, "recycleBinCleanupDays") {
 		t.Errorf("a setting it does not have = %s", msg)
 	}
-	if msg := callErr(t, "config_edit", map[string]any{"section": "mediamanagement", "set": map[string]any{"recycleBinCleanupDays": "soon"}}); !strings.Contains(msg, "not a string") {
+	if msg := callErr(t, "config_edit", map[string]any{"section": "mediamanagement", "set": map[string]any{"recycleBinCleanupDays": "soon"}}); !strings.Contains(msg, "recycleBinCleanupDays takes a whole number, not text") {
 		t.Errorf("a value of the wrong kind = %s", msg)
 	}
 
