@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-20)
+
+The server holds far less memory, and a provider setting takes a choice by name. The licence is now AGPL-3.0.
 
 ### Breaking
 
