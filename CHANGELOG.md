@@ -19,6 +19,7 @@
 ### Changed
 
 - **A whole-library audit holds far less memory,** 394 MB at most where it was 695 MB, and takes a tenth less CPU.
+- **The server is called Sonarr,** in a client's list and in each `--ask` question.
 - **On go-kt v0.12.1 and pandorest v0.21.2.** The Go client comes out the same.
 
 ### Fixed

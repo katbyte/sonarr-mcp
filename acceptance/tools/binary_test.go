@@ -218,7 +218,7 @@ func TestBinaryAsks(t *testing.T) {
 		if msg := s.CallErr(t, "tag_create", map[string]any{"label": label}); !strings.Contains(msg, "did not say yes") {
 			t.Errorf("%s: a call the person said no to = %s", over, msg)
 		}
-		if got := questions(); len(got) != 1 || !strings.HasPrefix(got[0], "Sonarr Library Auditor: run tag_create?") || !strings.Contains(got[0], "label: "+label) {
+		if got := questions(); len(got) != 1 || !strings.HasPrefix(got[0], "Sonarr: run tag_create?") || !strings.Contains(got[0], "label: "+label) {
 			t.Errorf("%s: the question = %q, want it to name this server, the tool and the label", over, got)
 		}
 

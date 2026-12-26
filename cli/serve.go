@@ -49,7 +49,7 @@ tools that delete need --enable-delete beside it.`,
 			// tools that take or answer the same type share its schema once they are first called
 			srv := mcp.NewServer(&mcp.Implementation{
 				Name:    "sonarr",
-				Title:   "Sonarr Library Auditor",
+				Title:   "Sonarr",
 				Version: version.Version,
 			}, &mcp.ServerOptions{Instructions: server.Instructions(own...), Capabilities: server.FixedTools(), SchemaCache: mcp.NewSchemaCache()})
 
