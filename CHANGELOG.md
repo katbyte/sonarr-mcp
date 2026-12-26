@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-26)
+
+A session only reads unless you enable writes, and can ask you before each change. Settings are read as go-kt's other servers read theirs.
 
 ### Breaking
 
