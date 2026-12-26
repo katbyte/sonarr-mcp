@@ -29,7 +29,7 @@ github.com/katbyte/go-kt/test/services/newznab
 github.com/katbyte/go-kt/test/services/sabnzbd
 github.com/katbyte/go-kt/text
 github.com/katbyte/go-kt/version
-# github.com/katbyte/pandorest v0.21.1
+# github.com/katbyte/pandorest v0.21.2
 ## explicit; go 1.27.0
 github.com/katbyte/pandorest
 github.com/katbyte/pandorest/client

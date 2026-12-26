@@ -49,12 +49,12 @@ func (g *gen) testHelpersFile() string {
 	if g.opts.Grouped {
 		// a tag's client is made on a base client, not by New
 		helpers = strings.Replace(helpers, "(*Client, *operationServer)", "(Client, *operationServer)", 1)
-		helpers = strings.Replace(helpers, "\tc, err := New(s.URL, \"test-token\")\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n", "\tbase, err := client.New(s.URL, client.Bearer(\"test-token\"))\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tc := NewClient(base)\n", 1)
+		helpers = strings.Replace(helpers, "\tc, err := New(cannedServer, \"test-token\")\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n", "\tbase, err := client.New(cannedServer, client.Bearer(\"test-token\"))\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tc := NewClient(base)\n", 1)
 	}
 	if g.opts.AnswerIn != "" {
 		// a JSON answer comes wrapped, as the server wraps every one
 		helpers = strings.Replace(helpers, "\ts := &operationServer{}\n", fmt.Sprintf("\ts := &operationServer{}\n\tif body != \"\" && strings.Contains(contentType, \"json\") {\n\t\tbody = `{%q: ` + body + `}`\n\t}\n", g.opts.AnswerIn), 1)
-		helpers = strings.Replace(helpers, "client.New(s.URL, client.Bearer(\"test-token\"))", g.testBase()+".New(s.URL, client.Bearer(\"test-token\"))", 1)
+		helpers = strings.Replace(helpers, "client.New(cannedServer, client.Bearer(\"test-token\"))", g.testBase()+".New(cannedServer, client.Bearer(\"test-token\"))", 1)
 	}
 	if g.redirects() {
 		// a redirect that is an operation's answer says where it sends its caller, and a client that followed it would ask the canned server twice
@@ -106,22 +106,79 @@ func (g *gen) redirects() bool {
 	})
 }
 
-const operationServerHelpers = `// operationServer is a canned server that answers every request with one
+const operationServerHelpers = `// cannedServer is the address a canned server is given. Nothing listens there: its client hands each request to the server's handler in
+// this process, so a test opens no connection.
+const cannedServer = "https://canned.test"
+
+// answeredBy is an http client whose every request is answered by handler, as a server would answer it.
+func answeredBy(handler http.HandlerFunc) *http.Client {
+	return &http.Client{Transport: cannedHandler(handler)}
+}
+
+// cannedHandler is a canned server's handler, as what its client sends through.
+type cannedHandler http.HandlerFunc
+
+// RoundTrip answers a request with the handler, leaving out the body a server never sends: after a HEAD, or with a 204 or a 304.
+func (handler cannedHandler) RoundTrip(r *http.Request) (*http.Response, error) {
+	asked := r.Clone(r.Context())
+	if asked.Body == nil {
+		asked.Body = http.NoBody
+	}
+	defer func() { _ = asked.Body.Close() }()
+
+	w := httptest.NewRecorder()
+	handler(w, asked)
+	answer := w.Result()
+	answer.Request = r
+	answer.ContentLength = int64(w.Body.Len())
+	answer.Body = &cannedBody{Reader: w.Body}
+	if r.Method == http.MethodHead || answer.StatusCode == http.StatusNoContent || answer.StatusCode == http.StatusNotModified {
+		answer.ContentLength = 0
+		answer.Body = http.NoBody
+	}
+
+	return answer, nil
+}
+
+// cannedBody is a canned answer's body, which like a server's cannot be read once it is closed.
+type cannedBody struct {
+	io.Reader
+	closed bool
+}
+
+func (b *cannedBody) Read(p []byte) (int, error) {
+	if b.closed {
+		return 0, http.ErrBodyReadAfterClose
+	}
+
+	return b.Reader.Read(p)
+}
+
+func (b *cannedBody) Close() error {
+	b.closed = true
+
+	return nil
+}
+
+// operationServer is a canned server that answers every request with one
 // status, content type and body, and records what it was sent. queued, when
 // set, is the status a POST gets instead, for a command queued and then polled.
 type operationServer struct {
-	queued int
-	*httptest.Server
+	queued   int
 	requests []*http.Request
 	bodies   []string
 }
 
-// newOperationServer starts a canned server for the test and a client for it.
+// newOperationServer makes a canned server for the test and a client for it.
 func newOperationServer(t *testing.T, status int, contentType, body string) (*Client, *operationServer) {
 	t.Helper()
 
 	s := &operationServer{}
-	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	c, err := New(cannedServer, "test-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Client.HTTPClient = answeredBy(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		s.requests = append(s.requests, r.Clone(r.Context()))
 		s.bodies = append(s.bodies, string(b))
@@ -141,16 +198,7 @@ func newOperationServer(t *testing.T, status int, contentType, body string) (*Cl
 		}
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
-	}))
-	t.Cleanup(s.Close)
-	c, err := New(s.URL, "test-token")
-	if err != nil {
-		t.Fatal(err)
-	}
-	// the server's own client: closing a test server closes the idle
-	// connections of http.DefaultTransport, which would break the
-	// parallel tests sharing it
-	c.Client.HTTPClient = s.Client()
+	})
 
 	return c, s
 }
@@ -261,16 +309,14 @@ func pagedServer(t *testing.T, startIndex, items, total, item string, count, pag
 	t.Helper()
 
 	var starts []string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+` + g.newTestClient("cannedServer") + `	c.Client.HTTPClient = answeredBy(func(w http.ResponseWriter, r *http.Request) {
 		starts = append(starts, r.URL.Query().Get(startIndex))
 		w.Header().Set("Content-Type", "application/json")
 		if len(starts) > pages {
 			item = ""
 		}
 		_, _ = fmt.Fprintf(w, ` + page + `, items, item, total, count)
-	}))
-	t.Cleanup(srv.Close)
-` + g.newTestClient("srv.URL") + `	c.Client.HTTPClient = srv.Client()
+	})
 
 	return c, &starts
 }
@@ -302,7 +348,7 @@ func pagedHeaderServer(t *testing.T, startIndex, items, header, item string, cou
 	t.Helper()
 
 	var starts []string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+` + g.newTestClient("cannedServer") + `	c.Client.HTTPClient = answeredBy(func(w http.ResponseWriter, r *http.Request) {
 		starts = append(starts, r.URL.Query().Get(startIndex))
 		w.Header().Set("Content-Type", "application/json")
 		if count > 0 {
@@ -316,9 +362,7 @@ func pagedHeaderServer(t *testing.T, startIndex, items, header, item string, cou
 			page = fmt.Sprintf("{%q:%s}", items, page)
 		}
 ` + wrap + `		_, _ = io.WriteString(w, page)
-	}))
-	t.Cleanup(srv.Close)
-` + g.newTestClient("srv.URL") + `	c.Client.HTTPClient = srv.Client()
+	})
 
 	return c, &starts
 }

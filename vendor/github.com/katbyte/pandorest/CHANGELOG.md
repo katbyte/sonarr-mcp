@@ -1,3 +1,8 @@
+## v0.21.2 (2026-12-26)
+
+- **Fixed: generated tests opened a connection for every canned answer,** thousands a run, which could use up a machine's ports. They now open none.
+- **Built with go-kt v0.12.1,** so a server that takes this release moves to it too.
+
 ## v0.21.1 (2026-12-26)
 
 - **Plain http can be allowed for named servers only.** `client.WithPlainHTTPFor("http://nas:8989")` allows those and still refuses the rest.
