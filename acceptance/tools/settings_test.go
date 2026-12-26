@@ -10,14 +10,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/katbyte/go-kt/httpc"
 	"github.com/katbyte/go-kt/mcp/acctest"
 	"github.com/katbyte/go-kt/test/services/arrserver"
 	"github.com/katbyte/go-kt/test/services/newznab"
 	"github.com/katbyte/sonarr-mcp/lib/testenv"
+	"github.com/katbyte/sonarr-mcp/tools"
 )
 
-// The settings tools against a real Sonarr: each kind of record it keeps is
-// listed, added, changed and deleted the one way, and a delete waits for
+// The settings tools against a real Sonarr: each kind of record it keeps is listed, added, changed and deleted the one way, and a delete waits for
 // confirm. Each test takes away what it added.
 
 // record is the record a write answered.
@@ -43,8 +44,7 @@ func changedWith(out map[string]any, start string) bool {
 	return slices.ContainsFunc(strsOf(out["changed"]), func(c string) bool { return strings.HasPrefix(c, start) })
 }
 
-// deletes runs a delete tool the two ways: without confirm it names what
-// would go and leaves it, and with confirm it is gone.
+// deletes runs a delete tool the two ways: without confirm it names what would go and leaves it, and with confirm it is gone.
 func deletes(t *testing.T, tool, which, label string) {
 	t.Helper()
 
@@ -100,8 +100,7 @@ func TestIndexerAddEditDelete(t *testing.T) {
 		t.Errorf("testing the indexer added = %v", r)
 	}
 
-	// Sonarr tries an indexer again before it saves a change to one, and
-	// refuses categories its feed has nothing in
+	// Sonarr tries an indexer again before it saves a change to one, and refuses categories its feed has nothing in
 	if msg := callErr(t, "indexer_edit", map[string]any{"which": name, "settings": map[string]any{"categories": []any{5030}}}); !strings.Contains(msg, "no results in the configured categories") || !strings.Contains(msg, "force") {
 		t.Errorf("an edit to categories the indexer has nothing in = %s", msg)
 	}
@@ -116,10 +115,8 @@ func TestIndexerAddEditDelete(t *testing.T) {
 		t.Errorf("a setting it does not have = %s", msg)
 	}
 
-	// Sonarr tries an indexer before it saves one: one that answers nothing
-	// is refused, and saved all the same with force, switched on as it was
-	// asked for. Sonarr's own force does not do that for one being added,
-	// only for one being changed
+	// Sonarr tries an indexer before it saves one: one that answers nothing is refused, and saved all the same with force, switched on as it was
+	// asked for. Sonarr's own force does not do that for one being added, only for one being changed
 	dead := map[string]any{"kind": "Newznab", "name": "Dead Indexer", "settings": map[string]any{"baseUrl": "http://127.0.0.1:9", "apiKey": "x"}}
 	if msg := callErr(t, "indexer_add", dead); !strings.Contains(msg, "force") {
 		t.Errorf("an indexer that cannot be reached = %s", msg)
@@ -165,10 +162,12 @@ func TestDownloadClientAddEditDelete(t *testing.T) {
 	deletes(t, "downloadclient_delete", name, name)
 }
 
-// shownSettings are the settings of Sonarr's providers that the tools show
-// and that are text, each one looked at and found to hold no credential.
-// Sonarr marks some settings private and the tools hide more by name and by
-// kind; what is left is this list, and a setting a later Sonarr adds is on
+// accountNames are settings Sonarr keeps private that hold who an account is, not a credential: a person asked whether to run a call is shown them,
+// as what the call sets.
+var accountNames = []string{"authUsername", "senderNumber", "userName", "username"}
+
+// shownSettings are the settings of Sonarr's providers that the tools show and that are text, each one looked at and found to hold no credential.
+// Sonarr marks some settings private and the tools hide more by name and by kind; what is left is this list, and a setting a later Sonarr adds is on
 // it only once somebody has read what it holds.
 var shownSettings = []string{
 	// where a provider is, and where it puts things
@@ -186,16 +185,15 @@ var shownSettings = []string{
 	"username",
 	// text a person may have put a credential in, though it is not for one: extra query parameters for an indexer or for Trakt, a script's arguments
 	"additionalParameters", "traktAdditionalParameters", "arguments",
-	// addresses whose path can be private: a generic webhook's, a Plex watchlist's feed. Shown without sign-in or parameter values; whether to hide them whole is the owner's call
+	// addresses whose path can be private: a generic webhook's, a Plex watchlist's feed. Shown without sign-in or parameter values; whether to hide
+	// them whole is the owner's call
 	"url",
 	// a topic on a public ntfy server is as good as a password to it; on one's own it is a name. The owner's call
 	"topics",
 }
 
-// Every setting of every kind of indexer, download client, notification and
-// import list this Sonarr has is a credential the tools hide, or a switch, a
-// number or a choice, or text on the list above. A setting Sonarr adds in a
-// later release fails here until it has been looked at.
+// Every setting of every kind of indexer, download client, notification and import list this Sonarr has is a credential the tools hide, or a switch,
+// a number or a choice, or text on the list above. A setting Sonarr adds in a later release fails here until it has been looked at.
 func TestEveryProviderSettingIsHiddenOrLookedAt(t *testing.T) {
 	seen, total := map[string]bool{}, 0
 	for _, tool := range []string{"indexer_kinds", "downloadclient_kinds", "notification_kinds", "importlist_kinds"} {
@@ -210,6 +208,10 @@ func TestEveryProviderSettingIsHiddenOrLookedAt(t *testing.T) {
 				}
 				switch {
 				case acctest.BoolOf(setting["credential"]):
+					// a person asked whether to run a call (--ask) is shown what it was given, less what reads as a credential or is named one
+					if !httpc.SecretName(name, tools.SecretArguments...) && !slices.Contains(accountNames, name) {
+						t.Errorf("%s %s hides its setting %s (%s), and a person asked about a call is shown it: add it to tools.SecretArguments", tool, acctest.Str(kind["kind"]), name, acctest.Str(setting["type"]))
+					}
 				case slices.Contains(shownSettings, name):
 					seen[name] = true
 				default:
@@ -228,8 +230,7 @@ func TestEveryProviderSettingIsHiddenOrLookedAt(t *testing.T) {
 	}
 }
 
-// A notification sends a real message when it is tested and before it is
-// saved: here to a webhook the suite answers itself, which counts them.
+// A notification sends a real message when it is tested and before it is saved: here to a webhook the suite answers itself, which counts them.
 func TestNotifications(t *testing.T) {
 	findRow(t, acctest.Rows(t, call(t, "notification_kinds", nil)["kinds"], "kinds"), "kind", "Webhook")
 
@@ -250,9 +251,8 @@ func TestNotifications(t *testing.T) {
 
 	const name = "Suite Hook"
 	t.Cleanup(func() { _, _ = invoke("notification_delete", map[string]any{"which": name, "confirm": true}) })
-	// the hook has a header of its own with a token in it, which is where a
-	// webhook's credential goes and which Sonarr does not count private: it
-	// is sent with every message, and shown in no answer
+	// the hook has a header of its own with a token in it, which is where a webhook's credential goes and which Sonarr does not count private: it is
+	// sent with every message, and shown in no answer
 	headers := []any{map[string]any{"key": "Authorization", "value": "Bearer " + suite.Secret("suite-hook-token-7f3a91c2d4e85b60")}}
 	out := call(t, "notification_add", map[string]any{"kind": "Webhook", "name": name, "set": map[string]any{"onGrab": true, "onDownload": true}, "settings": map[string]any{"url": "http://" + hook + "/in", "method": 1, "headers": headers}})
 	rec := record(t, out)
@@ -279,8 +279,7 @@ func TestNotifications(t *testing.T) {
 		t.Errorf("testing every notification = %v", all)
 	}
 
-	// a hook that refuses is a test that fails, which is an answer and not an
-	// error; and an edit Sonarr would refuse for it is saved with force
+	// a hook that refuses is a test that fails, which is an answer and not an error; and an edit Sonarr would refuse for it is saved with force
 	refuse.Store(true)
 	if r := acctest.Rows(t, call(t, "notification_test", map[string]any{"which": name})["results"], "results"); !acctest.IsBool(r[0]["ok"], false) || len(acctest.Strs(t, r[0]["problems"], "problems")) == 0 {
 		t.Errorf("testing a notification that is refused = %v", r)
@@ -292,9 +291,8 @@ func TestNotifications(t *testing.T) {
 		t.Errorf("notification_edit with force = %v", edited)
 	}
 
-	// a hook nothing answers is saved with force too, sent for what was
-	// asked. Sonarr's test of every notification answers for none of them
-	// while one cannot be reached at all, and the tool still says which
+	// a hook nothing answers is saved with force too, sent for what was asked. Sonarr's test of every notification answers for none of them while one
+	// cannot be reached at all, and the tool still says which
 	const dead = "Dead Hook"
 	gone := map[string]any{"kind": "Webhook", "name": dead, "set": map[string]any{"onGrab": true}, "settings": map[string]any{"url": "http://127.0.0.1:9/in"}}
 	if msg := callErr(t, "notification_add", gone); !strings.Contains(msg, "force") {
@@ -315,8 +313,7 @@ func TestNotifications(t *testing.T) {
 	deletes(t, "notification_delete", name, name)
 }
 
-// An import list of another Sonarr, which here is this one: nothing is added
-// from it, but Sonarr reaches it, signs in and reads its series.
+// An import list of another Sonarr, which here is this one: nothing is added from it, but Sonarr reaches it, signs in and reads its series.
 func TestImportListsAndExclusions(t *testing.T) {
 	findRow(t, acctest.Rows(t, call(t, "importlist_kinds", nil)["kinds"], "kinds"), "kind", "SonarrImport")
 
@@ -331,8 +328,7 @@ func TestImportListsAndExclusions(t *testing.T) {
 	if acctest.Str(rec["name"]) != name || acctest.Str(rec["rootFolderPath"]) != "/tv" || acctest.NumOr0(rec["qualityProfileId"]) == 0 || !acctest.IsBool(rec["enableAutomaticAdd"], false) {
 		t.Errorf("the import list added = %v", rec)
 	}
-	// the key it reads the other Sonarr with is a setting Sonarr does not
-	// mark private, and it is not shown all the same
+	// the key it reads the other Sonarr with is a setting Sonarr does not mark private, and it is not shown all the same
 	if own := acctest.Object(t, rec["settings"], "settings"); own["apiKey"] != nil || acctest.Str(own["baseUrl"]) != "http://localhost:8989" {
 		t.Errorf("the import list's settings = %v, want its address and not its key", own)
 	}
@@ -340,8 +336,7 @@ func TestImportListsAndExclusions(t *testing.T) {
 	if r := acctest.Rows(t, call(t, "importlist_test", map[string]any{"which": name})["results"], "results"); len(r) != 1 || !acctest.BoolOf(r[0]["ok"]) {
 		t.Errorf("testing the import list = %v", r)
 	}
-	// asked to test every one, Sonarr tests the ones that add automatically,
-	// which this one does not: there is nothing to report, and nothing fails
+	// asked to test every one, Sonarr tests the ones that add automatically, which this one does not: there is nothing to report, and nothing fails
 	if all := call(t, "importlist_test", nil); len(acctest.RowsOf(all["results"])) != 0 {
 		t.Errorf("testing every import list = %v", all)
 	}
@@ -381,8 +376,7 @@ func TestMetadata(t *testing.T) {
 		t.Fatalf("%s is on in a seeded Sonarr: %v", name, kodi)
 	}
 
-	// one of what it writes is changed and put back; it is left off, so
-	// nothing is written beside the fixtures' files
+	// one of what it writes is changed and put back; it is left off, so nothing is written beside the fixtures' files
 	own := acctest.Object(t, kodi["settings"], "settings")
 	was := own["seasonImages"]
 	t.Cleanup(func() {
@@ -448,8 +442,7 @@ func TestRemotePathMappings(t *testing.T) {
 	deletes(t, "remotepathmapping_delete", id, "a remote path mapping "+id)
 }
 
-// A custom format made, scored by a profile, changed and deleted; and the
-// profile tools on a copy of the fixtures' profile.
+// A custom format made, scored by a profile, changed and deleted; and the profile tools on a copy of the fixtures' profile.
 func TestCustomFormatsAndProfiles(t *testing.T) {
 	const format, copied = "Suite HEVC", "Suite Copy"
 	t.Cleanup(func() {
@@ -476,8 +469,7 @@ func TestCustomFormatsAndProfiles(t *testing.T) {
 	}
 	edited := call(t, "profile_edit", map[string]any{"profile": copied, "upgrade_allowed": true, "allowed_qualities": []any{"HDTV-720p", "WEBDL-1080p"}, "cutoff": "WEBDL-1080p", "min_custom_format_score": 10, "custom_format_scores": map[string]any{format: 250}})
 	now := acctest.Object(t, edited["profile"], "profile")
-	// the profile groups WEBDL-1080p with WEBRip-1080p, so the two are allowed
-	// together and cut off at as the group
+	// the profile groups WEBDL-1080p with WEBRip-1080p, so the two are allowed together and cut off at as the group
 	if acctest.Str(now["cutoff"]) != "WEB 1080p" || !slices.Equal(acctest.Strs(t, now["allowed_qualities"], "allowed_qualities"), []string{"WEBDL-1080p", "WEBRip-1080p", "HDTV-720p"}) || acctest.NumOr0(now["min_custom_format_score"]) != 10 || acctest.NumOr0(acctest.Object(t, now["custom_format_scores"], "scores")[format]) != 250 || len(strsOf(edited["changed"])) < 3 {
 		t.Errorf("profile_edit = %v", edited)
 	}
@@ -560,8 +552,7 @@ func TestQualityDefinitionsAndLanguages(t *testing.T) {
 	findRow(t, acctest.Rows(t, call(t, "language_list", nil)["languages"], "languages"), "name", "English")
 }
 
-// Settings changed and put back: one that holds, the host's waiting for
-// confirm, and the names a section has when one is not among them.
+// Settings changed and put back: one that holds, the host's waiting for confirm, and the names a section has when one is not among them.
 func TestConfigEdit(t *testing.T) {
 	media := acctest.Object(t, call(t, "config_get", map[string]any{"section": "mediamanagement"})["settings"], "settings")
 	was := acctest.NumOr0(media["recycleBinCleanupDays"])
@@ -576,8 +567,7 @@ func TestConfigEdit(t *testing.T) {
 		t.Errorf("the setting read back = %v", now["recycleBinCleanupDays"])
 	}
 
-	// a naming format is tried before it is set: the examples follow the
-	// change, and the settings do not
+	// a naming format is tried before it is set: the examples follow the change, and the settings do not
 	preview := call(t, "config_naming_preview", map[string]any{"set": map[string]any{"seriesFolderFormat": "{Series TitleYear} [preview]"}})
 	examples := acctest.Object(t, preview["examples"], "examples")
 	if folder := acctest.Str(examples["seriesFolderExample"]); !strings.HasSuffix(folder, "[preview]") || acctest.Str(examples["singleEpisodeExample"]) == "" {
@@ -609,10 +599,8 @@ func TestConfigEdit(t *testing.T) {
 	t.Cleanup(func() {
 		_, _ = invoke("config_edit", map[string]any{"section": "host", "set": map[string]any{"instanceName": instance}, "confirm": true})
 	})
-	// Sonarr 4.0.20 refuses to save the host's settings while Allowed Hosts
-	// is empty and signing in is not required, which is how a new one stands:
-	// the refusal names the setting, and the hosts the suite reaches Sonarr by
-	// and Sonarr reaches itself by keep everything allowed. There is no
+	// Sonarr 4.0.20 refuses to save the host's settings while Allowed Hosts is empty and signing in is not required, which is how a new one stands:
+	// the refusal names the setting, and the hosts the suite reaches Sonarr by and Sonarr reaches itself by keep everything allowed. There is no
 	// putting it back to empty, which Sonarr refuses.
 	if acctest.Str(host["allowedHosts"]) == "" {
 		if msg := callErr(t, "config_edit", map[string]any{"section": "host", "set": map[string]any{"instanceName": "Suite Sonarr"}, "confirm": true}); !strings.Contains(msg, "Allowed Hosts") {
@@ -689,11 +677,9 @@ func TestSeriesBulkEdit(t *testing.T) {
 	}
 }
 
-// Sonarr itself: this one has never been backed up, the suite's broken
-// indexer has it logging errors, and a release is offered to it.
+// Sonarr itself: this one has never been backed up, the suite's broken indexer has it logging errors, and a release is offered to it.
 func TestAuditServer(t *testing.T) {
-	// an indexer nothing listens on: Sonarr logs a refused connection as an
-	// error, where one that answers 500 gets only a warning
+	// an indexer nothing listens on: Sonarr logs a refused connection as an error, where one that answers 500 gets only a warning
 	t.Cleanup(func() { _, _ = invoke("indexer_delete", map[string]any{"which": "Silent Indexer", "confirm": true}) })
 	call(t, "indexer_add", map[string]any{"kind": "Newznab", "name": "Silent Indexer", "settings": map[string]any{"baseUrl": "http://127.0.0.1:9", "apiKey": "x"}, "force": true})
 	call(t, "task_run", map[string]any{"task": "RssSync"})
@@ -724,8 +710,7 @@ func TestBackups(t *testing.T) {
 	t.Cleanup(func() { _, _ = invoke("backup_delete", map[string]any{"backup": name, "confirm": true}) })
 	findRow(t, acctest.Rows(t, call(t, "backup_list", nil)["backups"], "backups"), "name", name)
 
-	// a restore says what it would put back, and is not confirmed here: it
-	// would take the library back under the rest of the suite
+	// a restore says what it would put back, and is not confirmed here: it would take the library back under the rest of the suite
 	would := call(t, "backup_restore", map[string]any{"backup": name})
 	if acctest.Str(would["would_restore"]) != name || acctest.Str(would["restored"]) != "" || !strings.Contains(acctest.Str(would["loses"]), "restarted") {
 		t.Errorf("backup_restore without confirm = %v", would)
@@ -784,14 +769,10 @@ func TestSystemTools(t *testing.T) {
 		t.Errorf("filesystem_list inside a series = %v", inside)
 	}
 
-	// a command waiting its turn is cancelled. Sonarr cannot stop one that has
-	// started, and starts one the moment it has a hand free, so its hands are
-	// filled first: the indexer is held back, and a search is asked for and
-	// then cancelled, one episode after another. A search that had already
-	// started keeps a hand busy waiting on the indexer, until one has to wait
-	// its turn, and that one is cancelled. What the indexer offers them is a
-	// quality the profile does not take, so a search finds its answer at the
-	// first asking and grabs nothing
+	// a command waiting its turn is cancelled. Sonarr cannot stop one that has started, and starts one the moment it has a hand free, so its hands
+	// are filled first: the indexer is held back, and a search is asked for and then cancelled, one episode after another. A search that had already
+	// started keeps a hand busy waiting on the indexer, until one has to wait its turn, and that one is cancelled. What the indexer offers them is a
+	// quality the profile does not take, so a search finds its answer at the first asking and grabs nothing
 	const searches = 9
 	offered := indexer.Releases()
 	unwanted := slices.Clone(offered)
@@ -836,8 +817,7 @@ func TestSystemTools(t *testing.T) {
 		})
 	})
 
-	// a command that has finished cannot be cancelled, and one there is not
-	// is said so
+	// a command that has finished cannot be cancelled, and one there is not is said so
 	ran := call(t, "task_run", map[string]any{"task": "CheckHealth"})
 	if msg := callErr(t, "command_cancel", map[string]any{"command_id": acctest.Num(t, ran["command_id"], "command_id")}); !strings.Contains(msg, "already") {
 		t.Errorf("cancelling a finished command = %s", msg)
@@ -846,8 +826,7 @@ func TestSystemTools(t *testing.T) {
 		t.Errorf("cancelling a command there is not = %s", msg)
 	}
 
-	// restarting and shutting down say what they would do, and do nothing
-	// without confirm
+	// restarting and shutting down say what they would do, and do nothing without confirm
 	for _, tool := range []string{"server_restart", "server_shutdown"} {
 		if out := call(t, tool, nil); acctest.Str(out["would"]) == "" || acctest.Str(out["done"]) != "" {
 			t.Errorf("%s without confirm = %v", tool, out)

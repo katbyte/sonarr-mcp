@@ -82,8 +82,7 @@ func TestFileDelete(t *testing.T) {
 	list := call(t, "file_list", map[string]any{"series": severance.Title, "season": 1})
 	e03 := findRow(t, acctest.Rows(t, list["files"], "files"), "episodes", "S01E03")
 
-	// the episode is monitored, as one being deleted to make room usually
-	// still is, and is put back as it was afterwards
+	// the episode is monitored, as one being deleted to make room usually still is, and is put back as it was afterwards
 	eps := call(t, "episode_list", map[string]any{"series": severance.Title, "season": 1})
 	was := findRow(t, acctest.Rows(t, eps["episodes"], "episodes"), "episode", "S01E03")["monitored"]
 	call(t, "episode_monitor", map[string]any{"series": severance.Title, "episodes": []any{"S01E03"}, "monitored": true})
@@ -91,8 +90,7 @@ func TestFileDelete(t *testing.T) {
 		call(t, "episode_monitor", map[string]any{"series": severance.Title, "episodes": []any{"S01E03"}, "monitored": was})
 	})
 
-	// without confirm the file is named and left where it is, with the
-	// episode it holds and the warning that Sonarr would get it again
+	// without confirm the file is named and left where it is, with the episode it holds and the warning that Sonarr would get it again
 	would := call(t, "file_delete", map[string]any{"file_ids": []any{acctest.Num(t, e03["id"], "id")}})
 	if gone := acctest.Strs(t, would["would_delete"], "would_delete"); len(gone) != 1 || !strings.HasSuffix(gone[0], "In Perpetuity WEBDL-1080p.mkv") || len(acctest.Strs(t, would["deleted"], "deleted")) != 0 {
 		t.Errorf("without confirm = %v", would)
@@ -114,15 +112,13 @@ func TestFileDelete(t *testing.T) {
 	if _, err := os.Stat(p); !os.IsNotExist(err) {
 		t.Errorf("the file is still on disk: %v", err)
 	}
-	// the episode is missing and Sonarr still wants it, which is what the
-	// warning said: it is left monitored, to be downloaded again
+	// the episode is missing and Sonarr still wants it, which is what the warning said: it is left monitored, to be downloaded again
 	eps = call(t, "episode_list", map[string]any{"series": severance.Title, "season": 1})
 	if e := findRow(t, acctest.Rows(t, eps["episodes"], "episodes"), "episode", "S01E03"); !acctest.IsBool(e["has_file"], false) || !acctest.BoolOf(e["monitored"]) {
 		t.Errorf("S01E03 after its file was deleted = %v", e)
 	}
 
-	// with Sonarr set to unmonitor what is deleted, the same delete stops the
-	// episode being monitored instead, and the warning says that
+	// with Sonarr set to unmonitor what is deleted, the same delete stops the episode being monitored instead, and the warning says that
 	media, err := api.GetConfigMediaManagement(ctx)
 	if err != nil {
 		t.Fatal(err)

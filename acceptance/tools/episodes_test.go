@@ -98,10 +98,8 @@ func TestEpisodeAndSeasonMonitor(t *testing.T) {
 		t.Errorf("a no-op season_monitor changed %v", again["changed"])
 	}
 
-	// a season's flag is its own: monitoring two of its episodes leaves the
-	// season saying unmonitored, and Sonarr goes on wanting them. Asked to
-	// unmonitor the season again, the tool unmonitors those two rather than
-	// finding nothing to do.
+	// a season's flag is its own: monitoring two of its episodes leaves the season saying unmonitored, and Sonarr goes on wanting them. Asked to
+	// unmonitor the season again, the tool unmonitors those two rather than finding nothing to do.
 	call(t, "episode_monitor", map[string]any{"series": breakingBad.Title, "episodes": []any{"S05E01", "S05E02"}, "monitored": true})
 	missed := call(t, "season_monitor", map[string]any{"series": breakingBad.Title, "seasons": []any{5}, "monitored": false})
 	if changed := acctest.Strs(t, missed["changed"], "changed"); len(changed) != 1 || !strings.Contains(changed[0], "season 5: 2 episodes monitored false") {
@@ -141,8 +139,7 @@ func TestEpisodeAndSeasonMonitor(t *testing.T) {
 }
 
 func TestCalendarList(t *testing.T) {
-	// the seeded series all aired years ago; a window reaching back over
-	// Severance's second season finds it
+	// the seeded series all aired years ago; a window reaching back over Severance's second season finds it
 	out := call(t, "calendar_list", map[string]any{"days": 1, "past_days": 3000})
 
 	eps := acctest.Rows(t, out["episodes"], "episodes")

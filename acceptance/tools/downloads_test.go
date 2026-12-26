@@ -14,14 +14,11 @@ import (
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 )
 
-// The downloads, end to end: release_search against the fake indexer,
-// release_grab into the fake SABnzbd, the queue as the download moves, and
-// what Sonarr does with it when it completes, fails, stalls or will not
-// import. Every download is Breaking Bad's (or Firefly's missing E07/E08),
-// which only these tests touch.
+// The downloads, end to end: release_search against the fake indexer, release_grab into the fake SABnzbd, the queue as the download moves, and what
+// Sonarr does with it when it completes, fails, stalls or will not import. Every download is Breaking Bad's (or Firefly's missing E07/E08), which
+// only these tests touch.
 
-// grabEpisode searches for an episode and grabs the release Sonarr approves
-// first, returning the download the fake client received.
+// grabEpisode searches for an episode and grabs the release Sonarr approves first, returning the download the fake client received.
 func grabEpisode(t *testing.T, series, episode string) sabnzbd.Job {
 	t.Helper()
 
@@ -45,8 +42,7 @@ func grabEpisode(t *testing.T, series, episode string) sabnzbd.Job {
 	return job
 }
 
-// refreshDownloads has Sonarr check the download client now, rather than at
-// its next minute.
+// refreshDownloads has Sonarr check the download client now, rather than at its next minute.
 func refreshDownloads(t *testing.T) {
 	t.Helper()
 
@@ -88,8 +84,7 @@ func waitQueued(t *testing.T, downloadID string, check func(map[string]any) bool
 	return row
 }
 
-// clearDownload takes a download out of Sonarr's queue and the fake client,
-// whatever state it reached.
+// clearDownload takes a download out of Sonarr's queue and the fake client, whatever state it reached.
 func clearDownload(t *testing.T, id string) {
 	t.Helper()
 
@@ -122,8 +117,7 @@ func TestReleaseSearch(t *testing.T) {
 		acctest.Str(best["episodes"]) != "S01E01" || acctest.Str(best["indexer"]) != fakeIndexerName || acctest.Str(best["protocol"]) != "usenet" {
 		t.Errorf("the approved release = %v", best)
 	}
-	// the profile wants 1080p, so the 720p and 2160p releases are rejected,
-	// with Sonarr's reasons
+	// the profile wants 1080p, so the 720p and 2160p releases are rejected, with Sonarr's reasons
 	for _, r := range releases[1:] {
 		if !acctest.IsBool(r["approved"], false) || len(acctest.Strs(t, r["rejections"], "rejections")) == 0 {
 			t.Errorf("a release the profile does not want = %v", r)
@@ -147,8 +141,7 @@ func TestReleaseSearch(t *testing.T) {
 	}
 }
 
-// What Sonarr reads out of a name: the series in the library, the episodes,
-// the quality, the group - and what it cannot.
+// What Sonarr reads out of a name: the series in the library, the episodes, the quality, the group - and what it cannot.
 func TestReleaseParse(t *testing.T) {
 	out := call(t, "release_parse", map[string]any{"title": "Firefly.S01E07.Safe.720p.HDTV.x264-FAKE"})
 	if !acctest.BoolOf(out["understood"]) || acctest.Str(out["series"]) != firefly.Title || acctest.NumOr0(out["series_id"]) == 0 ||
@@ -182,8 +175,7 @@ func TestReleaseParse(t *testing.T) {
 	callErr(t, "release_parse", map[string]any{"title": " "})
 }
 
-// A grab, downloading, then complete: Sonarr imports it and the episode has
-// its file.
+// A grab, downloading, then complete: Sonarr imports it and the episode has its file.
 func TestDownloadImports(t *testing.T) {
 	job := grabEpisode(t, breakingBad.Title, "S01E01")
 
@@ -224,8 +216,7 @@ func TestDownloadImports(t *testing.T) {
 	}
 }
 
-// A download the client fails: Sonarr records the failure, blocklists the
-// release, and the failures audit and the blocklist tools see it.
+// A download the client fails: Sonarr records the failure, blocklists the release, and the failures audit and the blocklist tools see it.
 func TestDownloadFails(t *testing.T) {
 	job := grabEpisode(t, breakingBad.Title, "S01E02")
 	if err := sab.Fail(job.ID, "Unpacking failed, CRC error"); err != nil {
@@ -265,10 +256,8 @@ func TestDownloadFails(t *testing.T) {
 	}
 	callErr(t, "blocklist_remove", map[string]any{"ids": []any{}})
 
-	// off the blocklist, the release can be grabbed again - and fail again,
-	// which is what a bad rip or a dead server looks like and what the audit
-	// calls out as worth a different release. The first job leaves the
-	// client first, or the second grab would find it by name
+	// off the blocklist, the release can be grabbed again - and fail again, which is what a bad rip or a dead server looks like and what the audit
+	// calls out as worth a different release. The first job leaves the client first, or the second grab would find it by name
 	clearDownload(t, job.ID)
 	second := grabEpisode(t, breakingBad.Title, "S01E02")
 	if err := sab.Fail(second.ID, "Unpacking failed, CRC error"); err != nil {
@@ -290,8 +279,7 @@ func TestDownloadFails(t *testing.T) {
 	}
 }
 
-// A download that completes with only a sample in it: Sonarr will not import
-// it, the queue says why, the stuck audit reports it, import_scan explains
+// A download that completes with only a sample in it: Sonarr will not import it, the queue says why, the stuck audit reports it, import_scan explains
 // the file, and queue_remove clears it.
 func TestDownloadImportBlocked(t *testing.T) {
 	job := grabEpisode(t, breakingBad.Title, "S01E03")
@@ -320,8 +308,7 @@ func TestDownloadImportBlocked(t *testing.T) {
 	if queued(t, job.ID) != nil {
 		t.Error("the removed download is still queued")
 	}
-	// a finished download is deleted from the client's history, which
-	// SABnzbd 4 does by archiving it
+	// a finished download is deleted from the client's history, which SABnzbd 4 does by archiving it
 	if j, ok := sab.Job(job.ID); ok && !j.Archived {
 		t.Error("the download is still in the client, though remove_from_client defaults to true")
 	}
@@ -363,8 +350,7 @@ func TestQueueGrabDelayed(t *testing.T) {
 	})
 	tags := acctest.Rows(t, call(t, "tag_list", nil)["tags"], "tags")
 	tag := acctest.Num(t, findRow(t, tags, "label", "delayed")["id"], "id")
-	// a delay counts from when a release was published, and the catalogue's
-	// were published two days ago, so the delay has to be longer than that
+	// a delay counts from when a release was published, and the catalogue's were published two days ago, so the delay has to be longer than that
 	delay, err := api.PostDelayProfile(ctx, sonarr.DelayProfileResource{
 		EnableUsenet: new(true), EnableTorrent: new(true), PreferredProtocol: sonarr.DownloadProtocolUsenet,
 		UsenetDelay: 7 * 24 * 60, Tags: []sonarr.TagID{sonarr.TagID(tag)}, BypassIfHighestQuality: new(false),
@@ -374,9 +360,8 @@ func TestQueueGrabDelayed(t *testing.T) {
 	}
 	t.Cleanup(func() { _, _ = api.DeleteDelayProfileById(ctx, delay.Answer.Id) })
 
-	// Sonarr ignores delays for a search a person asks for, so the release
-	// has to arrive the automatic way: an RSS sync, with the feed holding
-	// only the one release and RSS switched on for the run
+	// Sonarr ignores delays for a search a person asks for, so the release has to arrive the automatic way: an RSS sync, with the feed holding only
+	// the one release and RSS switched on for the run
 	all := indexer.Releases()
 	if err := indexer.SetReleases(slices.DeleteFunc(slices.Clone(all), func(r newznab.Release) bool { return !strings.HasPrefix(r.Title, "Breaking.Bad.S01E07.") })...); err != nil {
 		t.Fatal(err)
@@ -415,8 +400,7 @@ func TestQueueGrabDelayed(t *testing.T) {
 	callErr(t, "queue_grab", map[string]any{"ids": []any{}})
 }
 
-// setIndexerRSS turns RSS on or off for the fake indexer. Its API key comes
-// back from Sonarr masked, and Sonarr keeps the stored key when the mask is
+// setIndexerRSS turns RSS on or off for the fake indexer. Its API key comes back from Sonarr masked, and Sonarr keeps the stored key when the mask is
 // sent back.
 func setIndexerRSS(t *testing.T, on bool) {
 	t.Helper()
@@ -436,8 +420,7 @@ func setIndexerRSS(t *testing.T, on bool) {
 	}
 }
 
-// The search commands: each runs to the end and reports what landed in the
-// queue.
+// The search commands: each runs to the end and reports what landed in the queue.
 func TestSearchCommands(t *testing.T) {
 	skipUnlessReady(t)
 	t.Cleanup(func() {

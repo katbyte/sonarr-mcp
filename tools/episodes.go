@@ -44,7 +44,7 @@ func projectFileRef(f *sonarr.EpisodeFileResource) *fileRef {
 	}
 
 	return &fileRef{
-		ID: f.Id, Quality: qualityName(f.Quality), Size: humanSize(f.Size), Languages: languageNames(f.Languages),
+		ID: f.Id, Quality: qualityName(f.Quality), Size: HumanSize(f.Size), Languages: languageNames(f.Languages),
 		CutoffNotMet: boolv(f.QualityCutoffNotMet), RelativePath: f.RelativePath,
 	}
 }
@@ -81,8 +81,7 @@ func sortEpisodes(eps []sonarr.EpisodeResource) {
 
 var episodeRefRe = regexp.MustCompile(`(?i)^s?(\d{1,4})\s*[ex]\s*(\d{1,4})$`)
 
-// pickEpisodes resolves episode references - S01E02, 1x02, or an episode id -
-// against a series' episodes.
+// pickEpisodes resolves episode references - S01E02, 1x02, or an episode id - against a series' episodes.
 func pickEpisodes(eps []sonarr.EpisodeResource, refs []string) ([]sonarr.EpisodeResource, error) {
 	if len(refs) == 0 {
 		return nil, errors.New("name the episodes: S01E02, 1x02, or episode ids")
@@ -229,8 +228,7 @@ func registerEpisodeTools(r *registry) {
 			return nil, seasonMonitorOut{}, errors.New("name the seasons to change")
 		}
 
-		// the whole series is sent back with the seasons changed, so another
-		// edit of it in the same turn waits, and the record is read once the
+		// the whole series is sent back with the seasons changed, so another edit of it in the same turn waits, and the record is read once the
 		// series is this call's alone
 		unlock := r.locking().By(seriesLock(s.Id))
 		defer unlock()
@@ -260,12 +258,9 @@ func registerEpisodeTools(r *registry) {
 			write = true
 		}
 
-		// a season's flag is its own, not a count of its episodes: episode_monitor
-		// changes episodes and leaves it be, so a season can say unmonitored
-		// with monitored episodes in it, which Sonarr goes on searching for.
-		// A season whose flag is already as asked is not therefore done, and
-		// Sonarr only sets the episodes of a season whose flag changed, so
-		// those episodes are set here.
+		// a season's flag is its own, not a count of its episodes: episode_monitor changes episodes and leaves it be, so a season can say unmonitored
+		// with monitored episodes in it, which Sonarr goes on searching for. A season whose flag is already as asked is not therefore done, and
+		// Sonarr only sets the episodes of a season whose flag changed, so those episodes are set here.
 		var stragglers []sonarr.EpisodeID
 		if len(settled) > 0 {
 			eps, err := r.episodesOf(ctx, s.Id, nil, false)
@@ -285,16 +280,14 @@ func registerEpisodeTools(r *registry) {
 			}
 		}
 
-		// the series' own flag follows: monitoring a season of an unmonitored
-		// series would otherwise do nothing
+		// the series' own flag follows: monitoring a season of an unmonitored series would otherwise do nothing
 		if in.Monitored && !boolv(body.Monitored) {
 			body.Monitored = new(true)
 			out.Changed = append(out.Changed, "series: monitored true")
 			write = true
 		}
 
-		// Sonarr sets every episode of a season whose flag changed to match
-		// it (SeriesService.UpdateSeries), as its own season toggle does
+		// Sonarr sets every episode of a season whose flag changed to match it (SeriesService.UpdateSeries), as its own season toggle does
 		if write {
 			if _, err := client.PutSeriesById(ctx, body.Id, body); err != nil {
 				return nil, seasonMonitorOut{}, err
@@ -404,8 +397,7 @@ func registerEpisodeTools(r *registry) {
 		if err != nil {
 			return nil, searchOut{}, err
 		}
-		// Sonarr takes a search for a season the series does not have and
-		// reports it done, having searched for nothing
+		// Sonarr takes a search for a season the series does not have and reports it done, having searched for nothing
 		if !slices.ContainsFunc(s.Seasons, func(season sonarr.SeasonResource) bool { return season.SeasonNumber == in.Season }) {
 			return nil, searchOut{}, noSeason(s, in.Season)
 		}

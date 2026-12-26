@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"unique"
 
 	mcpregistry "github.com/katbyte/go-kt/mcp/registry"
 	"github.com/katbyte/go-kt/parallel"
@@ -17,12 +18,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// The audits: each a sweep over the whole library (or one series) for one
-// thing that goes wrong, answering a worklist rather than a dump, and naming
+// The audits: each a sweep over the whole library (or one series) for one thing that goes wrong, answering a worklist rather than a dump, and naming
 // the tool that fixes what it finds.
 //
-// Detection is code, correction is judgment: the sweeps are cheap and
-// deterministic, and the AI reasons only about what they turn up.
+// Detection is code, correction is judgment: the sweeps are cheap and deterministic, and the AI reasons only about what they turn up.
 
 // auditIn is what most audits take.
 type auditIn struct {
@@ -55,30 +54,32 @@ func (o *auditOut) report(limit int, f finding) {
 	}
 }
 
-// snapshot is the library as the audits read it, loaded once per call and
-// shared: audit_all runs every audit over one snapshot rather than reading
+// snapshot is the library as the audits read it, loaded once per call and shared: audit_all runs every audit over one snapshot rather than reading
 // every series' files once an audit.
 type snapshot struct {
 	r      *registry
 	series []sonarr.SeriesResource
-	// named is set when the audit was asked about one series, rather than
-	// covering a library that happens to hold only one
+	// named is set when the audit was asked about one series, rather than covering a library that happens to hold only one
 	named bool
 
-	mu          sync.Mutex
-	files       map[sonarr.SeriesID][]sonarr.EpisodeFileResource
-	episodes    map[sonarr.SeriesID][]sonarr.EpisodeResource
+	mu sync.Mutex
+	// files and episodes are kept as the audits read them, not in Sonarr's whole form, which takes over twice the memory over a library
+	files       map[sonarr.SeriesID][]auditFile
+	episodes    map[sonarr.SeriesID][]auditEpisode
 	disk        map[sonarr.SeriesID][]string
 	folders     map[string]map[string]string
 	folderState *folders
 	profiles    []sonarr.QualityProfileResource
+	// qualities and languages are the one copy of each that the files point at, as a library's files repeat a few of each (share)
+	qualities map[sonarr.Quality]*sonarr.QualityModel
+	languages map[languageKey][]sonarr.Language
 }
 
 // snap reads the series an audit covers: one, when named, or every one.
 func (r *registry) snap(ctx context.Context, series string) (*snapshot, error) {
 	s := &snapshot{
-		r: r, files: map[sonarr.SeriesID][]sonarr.EpisodeFileResource{}, episodes: map[sonarr.SeriesID][]sonarr.EpisodeResource{}, disk: map[sonarr.SeriesID][]string{},
-		folders: map[string]map[string]string{},
+		r: r, files: map[sonarr.SeriesID][]auditFile{}, episodes: map[sonarr.SeriesID][]auditEpisode{}, disk: map[sonarr.SeriesID][]string{},
+		folders: map[string]map[string]string{}, qualities: map[sonarr.Quality]*sonarr.QualityModel{}, languages: map[languageKey][]sonarr.Language{},
 	}
 	if series != "" {
 		one, err := r.resolveSeries(ctx, series)
@@ -97,8 +98,7 @@ func (r *registry) snap(ctx context.Context, series string) (*snapshot, error) {
 	return s, nil
 }
 
-// only is the id of the one series the audit was asked about, or 0 when it
-// covers the whole library.
+// only is the id of the one series the audit was asked about, or 0 when it covers the whole library.
 func (s *snapshot) only() sonarr.SeriesID {
 	if s.named {
 		return s.series[0].Id
@@ -112,8 +112,7 @@ func (s *snapshot) covers(seriesID sonarr.SeriesID) bool {
 	return slices.ContainsFunc(s.series, func(x sonarr.SeriesResource) bool { return x.Id == seriesID })
 }
 
-// auditWorkers is how many series an audit reads at once. One at a time, a
-// library of a few thousand series is a few thousand round trips in a row,
+// auditWorkers is how many series an audit reads at once. One at a time, a library of a few thousand series is a few thousand round trips in a row,
 // which is minutes; Sonarr answers a handful side by side without strain.
 const auditWorkers = 8
 
@@ -124,16 +123,13 @@ type reads struct {
 	of func(series *sonarr.SeriesResource) bool
 }
 
-// hasFiles reports whether Sonarr records any file for a series: the audits
-// of files pass over the ones with none.
+// hasFiles reports whether Sonarr records any file for a series: the audits of files pass over the ones with none.
 func hasFiles(series *sonarr.SeriesResource) bool {
 	return series.Statistics != nil && series.Statistics.EpisodeFileCount > 0
 }
 
-// warm reads what an audit is about to ask for, a few series at a time, so
-// that its own pass over them, one after another, finds each already read.
-// What it reads is what the audit would have, no more: the audit's findings
-// and their order are the same.
+// warm reads what an audit is about to ask for, a few series at a time, so that its own pass over them, one after another, finds each already read.
+// What it reads is what the audit would have, no more: the audit's findings and their order are the same.
 func (s *snapshot) warm(ctx context.Context, what reads) error {
 	return parallel.Each(ctx, len(s.series), auditWorkers, func(ctx context.Context, i int) error {
 		series := &s.series[i]
@@ -160,9 +156,8 @@ func (s *snapshot) warm(ctx context.Context, what reads) error {
 	})
 }
 
-// filesOf are the files Sonarr records for a series, read once. The lock is
-// not held while Sonarr is asked, so several series are read side by side.
-func (s *snapshot) filesOf(ctx context.Context, seriesID sonarr.SeriesID) ([]sonarr.EpisodeFileResource, error) {
+// filesOf are the files Sonarr records for a series, read once. The lock is not held while Sonarr is asked, so several series are read side by side.
+func (s *snapshot) filesOf(ctx context.Context, seriesID sonarr.SeriesID) ([]auditFile, error) {
 	s.mu.Lock()
 	f, ok := s.files[seriesID]
 	s.mu.Unlock()
@@ -171,24 +166,67 @@ func (s *snapshot) filesOf(ctx context.Context, seriesID sonarr.SeriesID) ([]son
 	}
 
 	// read as it arrives, and only what an audit looks at
-	var read []auditFile
-	if _, err := s.r.client.GetEpisodeFile(client.ListInto(ctx, &read), sonarr.GetEpisodeFileOptions{SeriesId: seriesID}); err != nil {
+	var files []auditFile
+	if _, err := s.r.client.GetEpisodeFile(client.ListInto(ctx, &files), sonarr.GetEpisodeFileOptions{SeriesId: seriesID}); err != nil {
 		return nil, err
 	}
 
-	files := make([]sonarr.EpisodeFileResource, len(read))
-	for i := range read {
-		files[i] = read[i].record()
-	}
 	s.mu.Lock()
+	for i := range files {
+		s.share(&files[i])
+	}
+	files = trimmed(files)
 	s.files[seriesID] = files
 	s.mu.Unlock()
 
 	return files, nil
 }
 
+// languageKey is a list of up to four languages as a map key.
+type languageKey struct {
+	n         int
+	languages [4]sonarr.Language
+}
+
+// share points a file at the copy of its quality and languages the snapshot keeps, and its media's repeated text at one copy too: held on every file
+// of a library they are a tenth of an audit's memory. The lock is held. A file's quality keeps no revision, which no audit reads.
+func (s *snapshot) share(f *auditFile) {
+	if q := f.Quality; q != nil && q.Quality != nil {
+		kept, ok := s.qualities[*q.Quality]
+		if !ok {
+			kept = &sonarr.QualityModel{Quality: q.Quality}
+			s.qualities[*q.Quality] = kept
+		}
+		f.Quality = kept
+	}
+
+	if n := len(f.Languages); n > 0 && n <= 4 {
+		key := languageKey{n: n}
+		copy(key.languages[:], f.Languages)
+		if kept, ok := s.languages[key]; ok {
+			f.Languages = kept
+		} else {
+			f.Languages = slices.Clip(f.Languages)
+			s.languages[key] = f.Languages
+		}
+	}
+
+	if m := f.MediaInfo; m != nil {
+		m.AudioLanguages, m.Resolution = unique.Make(m.AudioLanguages).Value(), unique.Make(m.Resolution).Value()
+	}
+}
+
+// trimmed is a list kept for the rest of an audit without the room it grew while it was read, which is up to as much again.
+func trimmed[T any](list []T) []T {
+	if cap(list) == len(list) {
+		return list
+	}
+
+	return slices.Clone(list)
+}
+
 // episodesOf are a series' episodes, in order, read once as filesOf reads files.
-func (s *snapshot) episodesOf(ctx context.Context, seriesID sonarr.SeriesID) ([]sonarr.EpisodeResource, error) {
+func (s *snapshot) episodesOf(ctx context.Context, seriesID sonarr.SeriesID) ([]auditEpisode, error) {
 	s.mu.Lock()
 	e, ok := s.episodes[seriesID]
 	s.mu.Unlock()
@@ -196,16 +234,15 @@ func (s *snapshot) episodesOf(ctx context.Context, seriesID sonarr.SeriesID) ([]
 		return e, nil
 	}
 
-	var read []auditEpisode
-	if _, err := s.r.client.GetEpisode(client.ListInto(ctx, &read), sonarr.GetEpisodeOptions{SeriesId: seriesID, IncludeEpisodeFile: new(false)}); err != nil {
+	var eps []auditEpisode
+	if _, err := s.r.client.GetEpisode(client.ListInto(ctx, &eps), sonarr.GetEpisodeOptions{SeriesId: seriesID, IncludeEpisodeFile: new(false)}); err != nil {
 		return nil, err
 	}
 
-	eps := make([]sonarr.EpisodeResource, len(read))
-	for i := range read {
-		eps[i] = read[i].record()
-	}
-	sortEpisodes(eps)
+	slices.SortFunc(eps, func(a, b auditEpisode) int {
+		return cmp.Or(a.SeasonNumber-b.SeasonNumber, a.EpisodeNumber-b.EpisodeNumber)
+	})
+	eps = trimmed(eps)
 	s.mu.Lock()
 	s.episodes[seriesID] = eps
 	s.mu.Unlock()
@@ -213,9 +250,8 @@ func (s *snapshot) episodesOf(ctx context.Context, seriesID sonarr.SeriesID) ([]
 	return eps, nil
 }
 
-// foldersIn lists the folders really in a parent folder, as Sonarr sees them,
-// by lower case name: one call answers for every series in a root folder, and
-// tells a folder that is gone from one that is merely empty.
+// foldersIn lists the folders really in a parent folder, as Sonarr sees them, by lower case name: one call answers for every series in a root folder,
+// and tells a folder that is gone from one that is merely empty.
 func (s *snapshot) foldersIn(ctx context.Context, parent string) (map[string]string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -224,8 +260,7 @@ func (s *snapshot) foldersIn(ctx context.Context, parent string) (map[string]str
 	if f, ok := s.folders[parent]; ok {
 		return f, nil
 	}
-	// Sonarr lists the contents of a path ending in a separator, and the
-	// parent's contents otherwise
+	// Sonarr lists the contents of a path ending in a separator, and the parent's contents otherwise
 	res, err := s.r.client.GetFileSystem(ctx, sonarr.GetFileSystemOptions{Path: parent + "/"})
 	if err != nil {
 		return nil, err
@@ -239,8 +274,7 @@ func (s *snapshot) foldersIn(ctx context.Context, parent string) (map[string]str
 	return out, nil
 }
 
-// diskOf lists the video files really in a series' folder, as Sonarr sees
-// them: empty when the folder is gone.
+// diskOf lists the video files really in a series' folder, as Sonarr sees them: empty when the folder is gone.
 func (s *snapshot) diskOf(ctx context.Context, series *sonarr.SeriesResource) ([]string, error) {
 	s.mu.Lock()
 	if d, ok := s.disk[series.Id]; ok {
@@ -260,8 +294,7 @@ func (s *snapshot) diskOf(ctx context.Context, series *sonarr.SeriesResource) ([
 	return out, nil
 }
 
-// videoFiles are the video files in a folder, as Sonarr sees them, without
-// the extras and specials folders it skips itself. A folder that is not
+// videoFiles are the video files in a folder, as Sonarr sees them, without the extras and specials folders it skips itself. A folder that is not
 // there has none.
 func (s *snapshot) videoFiles(ctx context.Context, folder string) ([]string, error) {
 	res, err := s.r.client.GetFileSystemMediaFiles(ctx, folder)
@@ -275,7 +308,7 @@ func (s *snapshot) videoFiles(ctx context.Context, folder string) ([]string, err
 		}
 	}
 
-	return out, nil
+	return trimmed(out), nil
 }
 
 func (s *snapshot) qualityProfiles(ctx context.Context) ([]sonarr.QualityProfileResource, error) {
@@ -294,21 +327,19 @@ func (s *snapshot) qualityProfiles(ctx context.Context) ([]sonarr.QualityProfile
 }
 
 // episodeNumbers maps each file of a series to the episodes it holds.
-func episodeNumbers(eps []sonarr.EpisodeResource) map[sonarr.EpisodeFileID][]int {
+func episodeNumbers(eps []auditEpisode) map[sonarr.EpisodeFileID][]int {
 	out := map[sonarr.EpisodeFileID][]int{}
 	for _, e := range eps {
-		if e.EpisodeFileId > 0 {
-			out[e.EpisodeFileId] = append(out[e.EpisodeFileId], e.EpisodeNumber)
+		if e.EpisodeFileID > 0 {
+			out[e.EpisodeFileID] = append(out[e.EpisodeFileID], e.EpisodeNumber)
 		}
 	}
 
 	return out
 }
 
-// Sonarr's disk scan skips these, so the audits do too: extras folders,
-// thumbnail caches, hidden folders, and the files the OS or a client leaves
-// beside the video (DiskScanService's ExcludedSubFoldersRegex and
-// ExcludedFilesRegex).
+// Sonarr's disk scan skips these, so the audits do too: extras folders, thumbnail caches, hidden folders, and the files the OS or a client leaves
+// beside the video (DiskScanService's ExcludedSubFoldersRegex and ExcludedFilesRegex).
 var (
 	excludedFolders = regexp.MustCompile(`(?i)(?:\\|/|^)(?:extras|@eadir|\.@__thumb|extrafanart|plex versions|\.[^\\/]+)(?:\\|/)`)
 	excludedFiles   = regexp.MustCompile(`(?i)^\._|^Thumbs\.db$|^\.DS_store$|\.partial~$`)
@@ -320,10 +351,8 @@ func excludedPath(root, p string) bool {
 	return excludedFolders.MatchString("/"+rel) || excludedFiles.MatchString(path.Base(p))
 }
 
-// The kinds of finding the audits report: a finding's Problem, a short fixed
-// phrase a worklist can be grouped by. Each is named here and listed in
-// AuditProblems, so the live suite can check the library it seeds produces
-// every one of them (acceptance/tools/coverage_test.go).
+// The kinds of finding the audits report: a finding's Problem, a short fixed phrase a worklist can be grouped by. Each is named here and listed in
+// AuditProblems, so the live suite can check the library it seeds produces every one of them (acceptance/tools/coverage_test.go).
 const (
 	// audit_missing_episodes
 	problemEpisodesMissing    = "episodes missing"
@@ -404,10 +433,8 @@ const (
 	problemLogErrors       = "errors in the log"
 )
 
-// AuditProblems is every kind of finding each audit can report. A run of the
-// live suite fails when one of them is never reported, so an audit's branch
-// cannot go untested (acceptance/tools/coverage_test.go); audit_health's kinds are
-// the prefix of a finding that ends in the check's own level.
+// AuditProblems is every kind of finding each audit can report. A run of the live suite fails when one of them is never reported, so an audit's
+// branch cannot go untested (acceptance/tools/coverage_test.go); audit_health's kinds are the prefix of a finding that ends in the check's own level.
 var AuditProblems = map[string][]string{
 	"audit_missing_episodes": {problemEpisodesMissing, problemWholeSeasonMissing},
 	"audit_no_files":         {problemNoFiles, problemNoFilesUnwanted, problemNoneTracked, problemNoEpisodes, problemNoAirDates},
@@ -436,8 +463,7 @@ var AuditProblems = map[string][]string{
 	"audit_server": {problemNoRecentBackup, problemUpdateAvailable, problemLogErrors},
 }
 
-// auditSpec is one audit: its tool, and the sweep behind it that audit_all
-// runs too.
+// auditSpec is one audit: its tool, and the sweep behind it that audit_all runs too.
 type auditSpec struct {
 	name        string
 	description string
@@ -446,10 +472,8 @@ type auditSpec struct {
 	note string
 }
 
-// auditSpecs are the audits that take the common input, in the order audit_all
-// reports them. The others (a threshold of their own to take) register
-// themselves, and join audit_all with their defaults through
-// mediaAuditSpecs.
+// auditSpecs are the audits that take the common input, in the order audit_all reports them. The others (a threshold of their own to take) register
+// themselves, and join audit_all with their defaults through mediaAuditSpecs.
 func (r *registry) auditSpecs() []auditSpec {
 	return []auditSpec{
 		{
@@ -574,9 +598,7 @@ func registerAuditAll(r *registry) {
 		for _, spec := range specs {
 			res, err := spec.run(ctx, s, 1)
 			if err != nil {
-				// one audit's read failing is that audit's to report: the
-				// others' counts stand, and its own is left out rather than
-				// read as none
+				// one audit's read failing is that audit's to report: the others' counts stand, and its own is left out rather than read as none
 				first = cmp.Or(first, fmt.Errorf("%s: %w", spec.name, err))
 				out.Failed = append(out.Failed, spec.name)
 				out.Audits = append(out.Audits, auditAllRow{Audit: spec.name, Note: spec.note, Error: err.Error()})

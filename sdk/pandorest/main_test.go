@@ -15,8 +15,7 @@ import (
 // repoRoot is where the service's paths resolve from.
 const repoRoot = "../.."
 
-// runCmd runs one of the generator's commands as make does, and returns what
-// it reported and what it logged.
+// runCmd runs one of the generator's commands as make does, and returns what it reported and what it logged.
 func runCmd(t *testing.T, args ...string) (stdout, logged string, err error) {
 	t.Helper()
 
@@ -26,8 +25,7 @@ func runCmd(t *testing.T, args ...string) (stdout, logged string, err error) {
 	return out.String(), log.String(), err
 }
 
-// The checked-in definitions match the vendored document and the generated
-// package has every method: make apicheck, as a test.
+// The checked-in definitions match the vendored document and the generated package has every method: make apicheck, as a test.
 func TestCheckRepository(t *testing.T) {
 	t.Parallel()
 
@@ -46,8 +44,7 @@ func TestCheckRepository(t *testing.T) {
 	}
 }
 
-// import then generate in a scratch copy of the repository reproduces the
-// checked-in definitions and package byte for byte: make gencheck, as a test.
+// import then generate in a scratch copy of the repository reproduces the checked-in definitions and package byte for byte: make gencheck, as a test.
 func TestImportGenerateReproduces(t *testing.T) {
 	t.Parallel()
 
@@ -117,8 +114,7 @@ func TestImportGenerateReproduces(t *testing.T) {
 	}
 }
 
-// listFiles reads a directory's files; generatedOnly skips the hand-written
-// ones (no generated header) that live beside generated code.
+// listFiles reads a directory's files; generatedOnly skips the hand-written ones (no generated header) that live beside generated code.
 func listFiles(t *testing.T, dir string, generatedOnly bool) map[string]string {
 	t.Helper()
 

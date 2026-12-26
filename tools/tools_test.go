@@ -13,6 +13,7 @@ import (
 	"sync"
 	"testing"
 
+	mcpregistry "github.com/katbyte/go-kt/mcp/registry"
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -32,7 +33,7 @@ func newTestClient(t *testing.T) *sonarr.Client {
 func TestCheckSchemas(t *testing.T) {
 	t.Parallel()
 
-	reg, err := described(Options{})
+	reg, err := described(Options{EnableWrite: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,12 +53,11 @@ func register(t *testing.T, opts Options) []string {
 	return names
 }
 
-// kinds maps every tool to its kind - read, write or delete - as Describe
-// reports it.
+// kinds maps every tool to its kind - read, write or delete - as Describe reports it.
 func kinds(t *testing.T) map[string]string {
 	t.Helper()
 
-	list, err := Describe(Options{Toolsets: []string{"all"}, EnableDelete: true})
+	list, err := Describe(Options{EnableWrite: true, Toolsets: []string{"all"}, EnableDelete: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,9 +72,9 @@ func kinds(t *testing.T) map[string]string {
 func TestRegisterAllKinds(t *testing.T) {
 	t.Parallel()
 
-	all := register(t, Options{EnableDelete: true})
-	dflt := register(t, Options{})
-	ro := register(t, Options{ReadOnly: true})
+	all := register(t, Options{EnableWrite: true, EnableDelete: true})
+	dflt := register(t, Options{EnableWrite: true})
+	ro := register(t, Options{})
 
 	if len(all) <= len(dflt) || len(dflt) <= len(ro) || len(ro) == 0 {
 		t.Fatalf("counts all=%d default=%d read-only=%d", len(all), len(dflt), len(ro))
@@ -87,12 +87,11 @@ func TestRegisterAllKinds(t *testing.T) {
 			t.Errorf("%s missing with --enable-delete", name)
 		}
 	}
-	// every tool that changes something is named for it, so a name read
-	// under --read-only is a read
+	// every tool that changes something is named for it, so a name read with writes not enabled is a read
 	for _, name := range ro {
 		for _, verb := range []string{"_add", "_edit", "_delete", "_remove", "_create", "_run", "_grab", "_search", "_monitor", "_refresh", "_rescan", "_rename", "_import", "_apply", "_mark_failed"} {
 			if strings.HasSuffix(name, verb) && name != "release_search" {
-				t.Errorf("%s registered under --read-only", name)
+				t.Errorf("%s registered with writes not enabled", name)
 			}
 		}
 	}
@@ -106,10 +105,8 @@ func TestRegisterAllKinds(t *testing.T) {
 	}
 }
 
-// The surface is 69 tools, 43 of them reads and 2 deletes, and the essential
-// preset is enough to see what is in the library and what is coming, and to
-// go and get what is missing. A tool added, merged, removed or moved between
-// kinds changes these on purpose, and this is where that is said.
+// The surface is 69 tools, 43 of them reads and 2 deletes, and the essential preset is enough to see what is in the library and what is coming, and
+// to go and get what is missing. A tool added, merged, removed or moved between kinds changes these on purpose, and this is where that is said.
 func TestSurfaceSize(t *testing.T) {
 	t.Parallel()
 
@@ -130,8 +127,7 @@ func TestSurfaceSize(t *testing.T) {
 	}
 }
 
-// The delete tools are the ones named for it, each of which removes what
-// cannot be put back: nothing else is a delete tool, and each of them is.
+// The delete tools are the ones named for it, each of which removes what cannot be put back: nothing else is a delete tool, and each of them is.
 func TestDeleteToolsAreMarked(t *testing.T) {
 	t.Parallel()
 
@@ -142,15 +138,13 @@ func TestDeleteToolsAreMarked(t *testing.T) {
 	}
 }
 
-// Every tool tells a client what it changes, without the client reading the
-// text: a read tool says it changes nothing, every write tool says whether it
-// can take away what was there and whether a repeat changes more, from its
-// own entry rather than its kind, and every delete is destructive. The ones
-// that would read as additive if all writes were marked alike are named.
+// Every tool tells a client what it changes, without the client reading the text: a read tool says it changes nothing, every write tool says whether
+// it can take away what was there and whether a repeat changes more, from its own entry rather than its kind, and every delete is destructive. The
+// ones that would read as additive if all writes were marked alike are named.
 func TestEveryWriteToolIsHinted(t *testing.T) {
 	t.Parallel()
 
-	listed, err := session(t, newFakeServer(t), Options{EnableDelete: true}).ListTools(t.Context(), nil)
+	listed, err := session(t, newFakeServer(t), Options{EnableWrite: true, EnableDelete: true}).ListTools(t.Context(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,8 +156,7 @@ func TestEveryWriteToolIsHinted(t *testing.T) {
 			t.Errorf("%s has no annotations", tool.Name)
 			continue
 		}
-		// only a notification sends anything to a person or a service beyond
-		// Sonarr: a search or a grab is Sonarr asking its own indexers and
+		// only a notification sends anything to a person or a service beyond Sonarr: a search or a grab is Sonarr asking its own indexers and
 		// download client
 		if *a.OpenWorldHint != strings.HasPrefix(tool.Name, "notification_") || (*a.OpenWorldHint && !toolHints[tool.Name].SendsOut) {
 			if sends := slices.Contains([]string{"notification_add", "notification_edit", "notification_test"}, tool.Name); *a.OpenWorldHint != sends {
@@ -193,9 +186,10 @@ func TestEveryWriteToolIsHinted(t *testing.T) {
 			t.Errorf("%s has no kind", tool.Name)
 		}
 	}
-	for name := range toolHints {
-		// a read tool has hints only to say it sends something out
-		if !seen[name] && name != "notification_test" {
+	for name, h := range toolHints {
+		// a read tool has hints only to say it sends something out, and a delete only for its own risk line
+		riskOnly := kindOf[name] == "delete" && h == mcpregistry.Hints{Risk: h.Risk}
+		if !seen[name] && name != "notification_test" && !riskOnly {
 			t.Errorf("toolHints names %s, which is no write tool", name)
 		}
 	}
@@ -214,14 +208,14 @@ func TestEveryWriteToolIsHinted(t *testing.T) {
 func TestRegisterAllFilters(t *testing.T) {
 	t.Parallel()
 
-	got := register(t, Options{Allow: []string{"essential"}})
+	got := register(t, Options{EnableWrite: true, Allow: []string{"essential"}})
 	want := slices.Clone(EssentialTools)
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Errorf("essential = %v", got)
 	}
 
-	got = register(t, Options{Allow: []string{"series_*,queue_list"}, Deny: []string{"*_rescan"}})
+	got = register(t, Options{EnableWrite: true, Allow: []string{"series_*,queue_list"}, Deny: []string{"*_rescan"}})
 	for _, name := range got {
 		if !strings.HasPrefix(name, "series_") && name != "queue_list" {
 			t.Errorf("unexpected %s", name)
@@ -234,19 +228,16 @@ func TestRegisterAllFilters(t *testing.T) {
 		t.Errorf("allow list not honoured: %v", got)
 	}
 
-	if _, err := RegisterAll(newServer(), newTestClient(t), Options{Allow: []string{"bogus_*"}}); err == nil {
+	if _, err := RegisterAll(newServer(), newTestClient(t), Options{EnableWrite: true, Allow: []string{"bogus_*"}}); err == nil {
 		t.Error("unknown allow pattern accepted")
 	}
-	if _, err := RegisterAll(newServer(), newTestClient(t), Options{Deny: []string{"nope"}}); err == nil {
+	if _, err := RegisterAll(newServer(), newTestClient(t), Options{EnableWrite: true, Deny: []string{"nope"}}); err == nil {
 		t.Error("unknown deny pattern accepted")
 	}
 }
 
-// Beside toolsets an allow list adds the tools it names to them, these sets
-// and these tools as well, whatever set holds them; on its own it is only
-// the tools it names, with no core put beside it. It gets nothing past the
-// read-only switch or the delete gate, and a set is narrowed with a deny
-// list.
+// Beside toolsets an allow list adds the tools it names to them, these sets and these tools as well, whatever set holds them; on its own it is only
+// the tools it names, with no core put beside it. It gets nothing past the write switch or the delete gate, and a set is narrowed with a deny list.
 func TestAnAllowListBesideToolsets(t *testing.T) {
 	t.Parallel()
 
@@ -261,49 +252,48 @@ func TestAnAllowListBesideToolsets(t *testing.T) {
 
 		return out
 	}
-	core := register(t, Options{Toolsets: []string{"core"}})
+	core := register(t, Options{EnableWrite: true, Toolsets: []string{"core"}})
 
 	// core and the essential five, one of which no part of core is
-	if got, want := register(t, Options{Toolsets: []string{"core"}, Allow: []string{"essential"}}), with(core, EssentialTools...); !slices.Equal(got, want) || !slices.Contains(got, "series_search") {
+	if got, want := register(t, Options{EnableWrite: true, Toolsets: []string{"core"}, Allow: []string{"essential"}}), with(core, EssentialTools...); !slices.Equal(got, want) || !slices.Contains(got, "series_search") {
 		t.Errorf("essential beside core = %v, want %v", got, want)
 	}
 	// a pattern adds every tool it names, and nothing else comes with them
-	if got, want := register(t, Options{Toolsets: []string{"core"}, Allow: []string{"tag_*"}}), with(core, "tag_create", "tag_list", "tag_rename"); !slices.Equal(got, want) {
+	if got, want := register(t, Options{EnableWrite: true, Toolsets: []string{"core"}, Allow: []string{"tag_*"}}), with(core, "tag_create", "tag_list", "tag_rename"); !slices.Equal(got, want) {
 		t.Errorf("tag_* beside core = %v, want %v", got, want)
 	}
 	// a tool of another set's, by name
-	if got, want := register(t, Options{Toolsets: []string{"library"}, Allow: []string{"task_list"}}), with(register(t, Options{Toolsets: []string{"library"}}), "task_list"); !slices.Equal(got, want) {
+	if got, want := register(t, Options{EnableWrite: true, Toolsets: []string{"library"}, Allow: []string{"task_list"}}), with(register(t, Options{EnableWrite: true, Toolsets: []string{"library"}}), "task_list"); !slices.Equal(got, want) {
 		t.Errorf("task_list beside library = %v, want %v", got, want)
 	}
 
-	// naming a tool does not get it past the delete gate or the read-only switch
-	if got := register(t, Options{Toolsets: []string{"core"}, Allow: []string{"series_delete"}}); !slices.Equal(got, core) {
+	// naming a tool does not get it past the delete gate or the write switch
+	if got := register(t, Options{EnableWrite: true, Toolsets: []string{"core"}, Allow: []string{"series_delete"}}); !slices.Equal(got, core) {
 		t.Errorf("series_delete beside core, deletes not enabled = %v, want core alone", got)
 	}
-	if got := register(t, Options{Toolsets: []string{"core"}, Allow: []string{"series_delete"}, EnableDelete: true}); !slices.Equal(got, with(core, "series_delete")) {
+	if got := register(t, Options{EnableWrite: true, Toolsets: []string{"core"}, Allow: []string{"series_delete"}, EnableDelete: true}); !slices.Equal(got, with(core, "series_delete")) {
 		t.Errorf("series_delete beside core, deletes enabled = %v", got)
 	}
-	if got := register(t, Options{Toolsets: []string{"core"}, Allow: []string{"series_rescan"}, ReadOnly: true}); !slices.Equal(got, core) {
+	if got := register(t, Options{Toolsets: []string{"core"}, Allow: []string{"series_rescan"}}); !slices.Equal(got, core) {
 		t.Errorf("series_rescan beside core, read only = %v, want core alone", got)
 	}
 
 	// on its own an allow list is the whole of what loads
-	if got := register(t, Options{Allow: []string{"task_list"}}); !slices.Equal(got, []string{"task_list"}) {
+	if got := register(t, Options{EnableWrite: true, Allow: []string{"task_list"}}); !slices.Equal(got, []string{"task_list"}) {
 		t.Errorf("task_list alone = %v", got)
 	}
 	// and a set is narrowed by denying, which takes from whatever asked
-	narrowed := register(t, Options{Toolsets: []string{"library"}, Allow: []string{"task_list"}, Deny: []string{"rootfolder_*", "task_*"}})
+	narrowed := register(t, Options{EnableWrite: true, Toolsets: []string{"library"}, Allow: []string{"task_list"}, Deny: []string{"rootfolder_*", "task_*"}})
 	if slices.ContainsFunc(narrowed, func(n string) bool { return strings.HasPrefix(n, "rootfolder_") || strings.HasPrefix(n, "task_") }) || !slices.Contains(narrowed, "series_add") {
 		t.Errorf("library and task_list, rootfolder_* and task_* denied = %v", narrowed)
 	}
 }
 
-// Every tool belongs to exactly one toolset, every toolset names only real
-// tools, and core comes along with whatever else is asked for.
+// Every tool belongs to exactly one toolset, every toolset names only real tools, and core comes along with whatever else is asked for.
 func TestToolsetsPartition(t *testing.T) {
 	t.Parallel()
 
-	all := register(t, Options{EnableDelete: true})
+	all := register(t, Options{EnableWrite: true, EnableDelete: true})
 	seen := map[string]string{}
 	for set, members := range Toolsets {
 		for _, m := range members {
@@ -322,7 +312,7 @@ func TestToolsetsPartition(t *testing.T) {
 		}
 	}
 
-	got := register(t, Options{Toolsets: []string{"library"}})
+	got := register(t, Options{EnableWrite: true, Toolsets: []string{"library"}})
 	for _, core := range Toolsets["core"] {
 		if !slices.Contains(got, core) {
 			t.Errorf("core tool %s missing when only library was asked for", core)
@@ -335,7 +325,7 @@ func TestToolsetsPartition(t *testing.T) {
 	}
 
 	// a resource family is every tool with that prefix, plus core
-	got = register(t, Options{Toolsets: []string{"queue"}})
+	got = register(t, Options{EnableWrite: true, Toolsets: []string{"queue"}})
 	for _, name := range got {
 		if !strings.HasPrefix(name, "queue_") && seen[name] != "core" {
 			t.Errorf("%s registered for the queue family", name)
@@ -346,32 +336,30 @@ func TestToolsetsPartition(t *testing.T) {
 	}
 
 	// all is everything the kind gates allow
-	if got = register(t, Options{Toolsets: []string{"all"}}); len(got) != len(register(t, Options{})) {
-		t.Errorf("all registered %d tools, want %d", len(got), len(register(t, Options{})))
+	if got = register(t, Options{EnableWrite: true, Toolsets: []string{"all"}}); len(got) != len(register(t, Options{EnableWrite: true})) {
+		t.Errorf("all registered %d tools, want %d", len(got), len(register(t, Options{EnableWrite: true})))
 	}
 
-	if _, err := RegisterAll(newServer(), newTestClient(t), Options{Toolsets: []string{"nope"}}); err == nil {
+	if _, err := RegisterAll(newServer(), newTestClient(t), Options{EnableWrite: true, Toolsets: []string{"nope"}}); err == nil {
 		t.Error("unknown toolset accepted")
 	} else if !strings.Contains(err.Error(), "curation") || !strings.Contains(err.Error(), "series") {
 		t.Errorf("the error should name the sets and families: %v", err)
 	}
 }
 
-// A session reads the tools it loaded and follows where they point, so a tool
-// names only tools that load with it: its own set's, or core's, which comes
-// with every set. A core tool loads on its own by default, so it names only
-// core tools.
+// A session reads the tools it loaded and follows where they point, so a tool names only tools that load with it: its own set's, or core's, which
+// comes with every set. A core tool loads on its own by default, so it names only core tools.
 func TestToolsetsNameOnlyWhatTheyLoad(t *testing.T) {
 	t.Parallel()
 
-	all := register(t, Options{EnableDelete: true})
+	all := register(t, Options{EnableWrite: true, EnableDelete: true})
 	set := map[string]string{}
 	for name, members := range Toolsets {
 		for _, m := range members {
 			set[m] = name
 		}
 	}
-	res, err := session(t, newFakeServer(t), Options{EnableDelete: true}).ListTools(t.Context(), nil)
+	res, err := session(t, newFakeServer(t), Options{EnableWrite: true, EnableDelete: true}).ListTools(t.Context(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -393,12 +381,11 @@ func TestToolsetsNameOnlyWhatTheyLoad(t *testing.T) {
 	}
 }
 
-// Describe reports the same selection RegisterAll makes, with its kinds and
-// sets, and needs no server.
+// Describe reports the same selection RegisterAll makes, with its kinds and sets, and needs no server.
 func TestDescribe(t *testing.T) {
 	t.Parallel()
 
-	list, err := Describe(Options{Toolsets: []string{"curation"}, EnableDelete: true})
+	list, err := Describe(Options{EnableWrite: true, Toolsets: []string{"curation"}, EnableDelete: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -414,14 +401,14 @@ func TestDescribe(t *testing.T) {
 			t.Errorf("%s has no description", ti.Name)
 		}
 	}
-	want := register(t, Options{Toolsets: []string{"curation"}, EnableDelete: true})
+	want := register(t, Options{EnableWrite: true, Toolsets: []string{"curation"}, EnableDelete: true})
 	if !slices.Equal(names, want) {
 		t.Errorf("Describe = %v\nRegisterAll = %v", names, want)
 	}
 	if kindOf["audit_all"] != "read" || kindOf["series_edit"] != "write" {
 		t.Errorf("kinds = %v", kindOf)
 	}
-	if _, err := Describe(Options{Allow: []string{"nope"}}); err == nil {
+	if _, err := Describe(Options{EnableWrite: true, Allow: []string{"nope"}}); err == nil {
 		t.Error("Describe accepted a pattern that matches nothing")
 	}
 
@@ -433,13 +420,40 @@ func TestDescribe(t *testing.T) {
 	}
 }
 
-// Every tool describes itself in a sentence or more, and every input
-// property says what it is for: a model choosing arguments has nothing else
-// to go on.
+// Ask loads no tool itself, and has every tool the other options load that changes or deletes ask first. Without EnableWrite it is refused, as
+// there would be nothing to ask about.
+func TestDescribeWhatAsks(t *testing.T) {
+	t.Parallel()
+
+	for _, opts := range []Options{{EnableWrite: true, Ask: true}, {EnableWrite: true, Ask: true, EnableDelete: true}} {
+		opts.Toolsets = []string{"all"}
+		list, err := Describe(opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		without := opts
+		without.Ask = false
+		if want := register(t, without); len(list) != len(want) {
+			t.Errorf("%+v describes %d tools, want the %d it loads without Ask", opts, len(list), len(want))
+		}
+		for _, ti := range list {
+			if ti.Asks != (ti.Kind != "read") {
+				t.Errorf("%+v: %s (%s) asks = %v", opts, ti.Name, ti.Kind, ti.Asks)
+			}
+		}
+	}
+
+	if _, err := Describe(Options{Ask: true}); err == nil {
+		t.Error("Ask without EnableWrite was taken")
+	}
+}
+
+// Every tool describes itself in a sentence or more, and every input property says what it is for: a model choosing arguments has nothing else to go
+// on.
 func TestToolsDescribeThemselves(t *testing.T) {
 	t.Parallel()
 
-	res, err := session(t, newFakeServer(t), Options{EnableDelete: true}).ListTools(t.Context(), nil)
+	res, err := session(t, newFakeServer(t), Options{EnableWrite: true, EnableDelete: true}).ListTools(t.Context(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -470,10 +484,8 @@ func TestToolsDescribeThemselves(t *testing.T) {
 // selfEvident are input names that say all there is to say.
 var selfEvident = []string{"monitored", "label", "path", "season_folder", "release_group", "quality_profile", "series_type"}
 
-// A handler that panics answers its call with an error naming the tool and
-// logs the stack, rather than ending the session: the next call is served.
-// A write tool that panicked still drops the series index, since it may have
-// changed Sonarr before it failed.
+// A handler that panics answers its call with an error naming the tool and logs the stack, rather than ending the session: the next call is served. A
+// write tool that panicked still drops the series index, since it may have changed Sonarr before it failed.
 func TestAPanicInAToolIsAnErrorNotACrash(t *testing.T) {
 	t.Parallel()
 
@@ -495,6 +507,7 @@ func TestAPanicInAToolIsAnErrorNotACrash(t *testing.T) {
 	add(r, readTool, &mcp.Tool{Name: "zzyzx_fine"}, func(context.Context, *mcp.CallToolRequest, none) (*mcp.CallToolResult, none, error) {
 		return nil, none{}, nil
 	})
+	queueTools(r) // the real tools too, as a registry without the tools its hooks name is refused
 	cs := hostRegistry(t, r)
 	cache := r.seriesCache()
 	cache.idx = &seriesIndex{}
@@ -518,10 +531,8 @@ func TestAPanicInAToolIsAnErrorNotACrash(t *testing.T) {
 	mustCall(t, cs, "zzyzx_fine", map[string]any{})
 }
 
-// notWrapped are the SDK operations no tool calls, each with why: a read a
-// list tool covers, a bulk form of what a tool does one at a time, the web
-// interface's own plumbing. Every other operation is called by some tool,
-// and one here that a tool comes to call is reported, so the list cannot go
+// notWrapped are the SDK operations no tool calls, each with why: a read a list tool covers, a bulk form of what a tool does one at a time, the web
+// interface's own plumbing. Every other operation is called by some tool, and one here that a tool comes to call is reported, so the list cannot go
 // stale. docs/ROADMAP.md says the same in words.
 var notWrapped = map[string]string{
 	// by-id reads: the list tool reads them all and finds the one asked for
@@ -573,7 +584,7 @@ func TestAToolThatTakesNoArgumentsRefusesOne(t *testing.T) {
 
 	f := newFakeServer(t)
 	f.answer(t, "GET /api/v3/health", []any{})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	if msg := mustFail(t, cs, "server_health", map[string]any{"level": "error"}); !strings.Contains(msg, "server_health takes no arguments") {
 		t.Errorf("server_health with an argument = %q, want it refused as taking none", msg)
@@ -590,12 +601,12 @@ func TestAToolThatTakesNoArgumentsRefusesOne(t *testing.T) {
 // a big one, where the audits need a count and a page.
 const wantedWhole = "audit_missing_episodes works from the counts Sonarr keeps for each season, and audit_cutoff_unmet from each series' own files: neither reads the whole list"
 
-// waitsItself is why no tool calls a command's AndWait form: a command still running when the wait ends is an answer for a tool, and an error from AndWait.
+// waitsItself is why no tool calls a command's AndWait form: a command still running when the wait ends is an answer for a tool, and an error from
+// AndWait.
 const waitsItself = "the tool queues the command with its own method and waits itself, so one still running when the wait ends is answered as it stands"
 
-// Every operation the Go client has is called by a tool, or is in
-// notWrapped with the reason; and nothing in notWrapped is called by a tool
-// after all.
+// Every operation the Go client has is called by a tool, or is in notWrapped with the reason; and nothing in notWrapped is called by a tool after
+// all.
 func TestEveryOperationHasAToolOrAReason(t *testing.T) {
 	t.Parallel()
 

@@ -10,10 +10,8 @@ import (
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 )
 
-// Sonarr's settings, as the records it keeps them in: each kind below gets
-// its list, add, edit, delete and test from registerRecords (records.go).
-// What is here is only how the SDK reads and writes each kind, and what the
-// tools say of themselves.
+// Sonarr's settings, as the records it keeps them in: each kind below gets its list, add, edit, delete and test from registerRecords (records.go).
+// What is here is only how the SDK reads and writes each kind, and what the tools say of themselves.
 
 // specMaps are a kind's blank conditions as their JSON form.
 func specMaps[S any](blanks []S) ([]map[string]any, error) {
@@ -32,8 +30,7 @@ func specMaps[S any](blanks []S) ([]map[string]any, error) {
 func registerSettingsTools(r *registry) {
 	c := r.client
 
-	// indexers and download clients are listed and tested by tools of their
-	// own (providers.go), with their credentials left out the same way
+	// indexers and download clients are listed and tested by tools of their own (providers.go), with their credentials left out the same way
 	registerRecords(r, recordKind[sonarr.IndexerResource]{
 		prefix: "indexer", one: "an indexer", many: "indexers", nameKey: "name",
 		loses: "its settings and its API key or login, which Sonarr does not keep once it is gone",
@@ -184,8 +181,7 @@ func registerSettingsTools(r *registry) {
 		},
 		on:       switchedOn("enableAutomaticAdd"),
 		listSays: "The import lists: what adds series to Sonarr on its own - a Trakt or IMDb list, Plex watchlist, another Sonarr, Simkl, AniList - each with whether it adds automatically, the root folder, quality profile and monitoring its series get, its tags and its settings without credentials. exclusion_list is what they are told never to add.",
-		// as Sonarr's own page starts one: adding what it finds, monitored,
-		// in season folders
+		// as Sonarr's own page starts one: adding what it finds, monitored, in season folders
 		defaults: func(blank map[string]any) {
 			blank["enableAutomaticAdd"], blank["searchForMissingEpisodes"], blank["seasonFolder"] = true, true, true
 			blank["shouldMonitor"], blank["monitorNewItems"], blank["seriesType"] = string(sonarr.MonitorTypesAll), string(sonarr.NewItemMonitorTypesAll), string(sonarr.SeriesTypesStandard)
@@ -197,8 +193,7 @@ func registerSettingsTools(r *registry) {
 		testSays:   "Test import lists the way Sonarr's Test button does - reach the list, authenticate, read it - one by name, or every one that adds automatically, and say what is wrong with any that fail. Changes nothing.",
 	})
 
-	// the metadata consumers are a fixed few, each written beside the files
-	// or not: they are turned on and set, never added or deleted
+	// the metadata consumers are a fixed few, each written beside the files or not: they are turned on and set, never added or deleted
 	registerRecords(r, recordKind[sonarr.MetadataResource]{
 		prefix: "metadata", one: "a metadata consumer", many: "metadata consumers", nameKey: "name",
 		list: func(ctx context.Context) ([]sonarr.MetadataResource, error) {
@@ -293,8 +288,7 @@ func registerSettingsTools(r *registry) {
 		deleteSays: "Delete a remote path mapping, by its id. Nothing changes without confirm: the answer says what a confirmed call would delete.",
 	})
 
-	// custom formats are listed by a tool of their own (config.go), with the
-	// profiles that score them
+	// custom formats are listed by a tool of their own (config.go), with the profiles that score them
 	registerRecords(r, recordKind[sonarr.CustomFormatResource]{
 		prefix: "customformat", one: "a custom format", many: "custom formats", nameKey: "name",
 		loses: "its conditions, and its score in every quality profile",

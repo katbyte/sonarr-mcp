@@ -5,6 +5,8 @@ version: "2"
 
 run:
   timeout: 60m
+  # more than one checkout is linted at a time on one machine; without this a run fails while another is going
+  allow-parallel-runners: true
 
 issues:
   max-issues-per-linter: 0
@@ -22,6 +24,7 @@ linters:
     - containedctx              # detects context.Context contained in a struct (should be passed as parameter)
     - contextcheck              # checks whether a function uses a non-inherited context
     - copyloopvar               # detects range loop variables that are overwritten in the loop body
+    - deadcode                  # katbyte's dead code linter (module plugin): functions and types nothing reaches
     - dogsled                   # checks assignments with too many blank identifiers (e.g. x, _, _, _ := f())
     - decorder                  # check declaration order and count of types, constants, variables and functions.
     - durationcheck             # check for common mistakes when working with time.Duration
@@ -95,8 +98,8 @@ linters:
           - gosec
       # media types, schema types and formats are the importer's and the generator's vocabulary, spelled
       # as the documents spell them; a constant for "application/json" would only add indirection. Python's
-      # keywords are the same to the reader of Python
-      - path: '(importer|generator|python)/.*\.go'
+      # keywords are the same to the reader of Python, and C#'s to the reader of C#
+      - path: '(importer|generator|python|csharp)/.*\.go'
         linters:
           - goconst
       # the idiomatic `if err := f(); err != nil` scoping shadows err on purpose; still flag other variables
@@ -112,6 +115,12 @@ linters:
         type: module
         settings:
           enable: [AZG] # general Go style rules only; AZR/AZD/AZS are azure-provider specific
+      deadcode:
+        type: module
+        settings:
+          test: true       # tests reach code too
+          types: true      # a type nothing left mentions is dead too
+          generated: false # generated code is the generator's to change
     errcheck:
       check-type-assertions: true # unchecked x.(T) assertions panic on mismatch
       exclude-functions:

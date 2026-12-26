@@ -1,13 +1,10 @@
 //go:build acceptance
 
-// The harness: .scripts/testenv.sh creates the container and exports
-// SONARR_SERVER, SONARR_TOKEN and SONARR_TEST_*; runSuite starts the provider
-// proxy and the fakes, then the container (lib/testenv), builds the SDK client
-// so it records every request, seeds the library, runs the suite, and checks
-// every operation was called.
+// The harness: .scripts/testenv.sh creates the container and exports SONARR_SERVER, SONARR_TOKEN and SONARR_TEST_*; runSuite starts the provider
+// proxy and the fakes, then the container (lib/testenv), builds the SDK client so it records every request, seeds the library, runs the suite, and
+// checks every operation was called.
 //
-// What is deliberately not exercised, and why, is in notCalled (coverage.go
-// of this package): the operations that restart or stop Sonarr, restore a
+// What is deliberately not exercised, and why, is in notCalled (coverage.go of this package): the operations that restart or stop Sonarr, restore a
 // backup over it, or answer only a browser.
 package sonarr_test
 
@@ -31,8 +28,7 @@ import (
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 )
 
-// seriesFixture is a series in the library and what Sonarr should hold for
-// it once seeded.
+// seriesFixture is a series in the library and what Sonarr should hold for it once seeded.
 type seriesFixture struct {
 	Title  string
 	TvdbID sonarr.TvdbID
@@ -42,10 +38,8 @@ type seriesFixture struct {
 	Files int
 }
 
-// The series, as .scripts/testenv.sh lays them out. The suite only reads
-// Firefly, so the sweep has a series nothing else changes; Chernobyl's files
-// are the ones the file tests edit and delete, Breaking Bad is the one the
-// downloads are for, and The Expanse (left out of the seed) is the one the
+// The series, as .scripts/testenv.sh lays them out. The suite only reads Firefly, so the sweep has a series nothing else changes; Chernobyl's files
+// are the ones the file tests edit and delete, Breaking Bad is the one the downloads are for, and The Expanse (left out of the seed) is the one the
 // series lifecycle imports, moves and deletes.
 var (
 	firefly     = seriesFixture{Title: "Firefly", TvdbID: 78874, Folder: "Firefly", Files: 6}
@@ -59,8 +53,7 @@ var (
 	bandOfBrothers = seriesFixture{Title: "Band of Brothers", TvdbID: 74205}
 )
 
-// everySeries is every series the suite adds: of the providers' lists of
-// every show they know, the recordings keep only these (internal/cassettes).
+// everySeries is every series the suite adds: of the providers' lists of every show they know, the recordings keep only these (internal/cassettes).
 var everySeries = []seriesFixture{firefly, chernobyl, cowboyBebop, severance, breakingBad, theExpanse, bandOfBrothers}
 
 // tvdbIDs are the series' TheTVDB ids.
@@ -93,12 +86,10 @@ var (
 	downloadClient int
 )
 
-// fakePorts are the ports the fakes listen on when the environment names
-// none: the suite's own, so it can run beside the tool suite.
+// fakePorts are the ports the fakes listen on when the environment names none: the suite's own, so it can run beside the tool suite.
 var fakePorts = testenv.Ports{Indexer: 18181, SAB: 18182}
 
-// runSuite starts everything, seeds the library, runs the tests, and returns
-// the exit code.
+// runSuite starts everything, seeds the library, runs the tests, and returns the exit code.
 func runSuite(m *testing.M) int {
 	if !testenv.Configured() {
 		return m.Run() // every test skips
@@ -128,8 +119,7 @@ func runSuite(m *testing.M) int {
 	code := m.Run()
 	stopAll()
 
-	// a replay miss means a test ran against a 502 rather than a recording,
-	// and a drift that a provider no longer answers in the shape Sonarr
+	// a replay miss means a test ran against a 502 rather than a recording, and a drift that a provider no longer answers in the shape Sonarr
 	// decodes; either fails the run even when the assertions survived it
 	if report := proxy.Report(); report != "" {
 		fmt.Fprint(os.Stderr, report)
@@ -137,8 +127,7 @@ func runSuite(m *testing.M) int {
 			code = 1
 		}
 	}
-	// every operation must have been called by something above, or be
-	// named in notCalled. Only a whole-suite run can say that.
+	// every operation must have been called by something above, or be named in notCalled. Only a whole-suite run can say that.
 	if f := flag.Lookup("test.run"); f == nil || f.Value.String() == "" {
 		problems, total, err := uncovered()
 		switch {
@@ -167,8 +156,7 @@ func stopAll() {
 	}
 }
 
-// startSonarr starts the container once the proxy and fakes are listening,
-// checks it can reach them, builds the client, and waits for Sonarr.
+// startSonarr starts the container once the proxy and fakes are listening, checks it can reach them, builds the client, and waits for Sonarr.
 func startSonarr(ctx context.Context) error {
 	if err := testenv.StartContainer(ctx, fakes); err != nil {
 		return err
@@ -197,8 +185,7 @@ func startSonarr(ctx context.Context) error {
 	return fmt.Errorf("sonarr never answered: %w", last)
 }
 
-// skipUnlessUp skips a test when there is no container to run against, and
-// returns the test's context.
+// skipUnlessUp skips a test when there is no container to run against, and returns the test's context.
 func skipUnlessUp(t *testing.T) context.Context {
 	t.Helper()
 
@@ -209,10 +196,8 @@ func skipUnlessUp(t *testing.T) context.Context {
 	return t.Context()
 }
 
-// must unwraps a call that must not fail. Go only allows a multi-value call
-// as a function's sole argument, so this cannot also take *testing.T - it
-// panics instead, which the test framework reports as a failure. That is the
-// right severity here: if Sonarr will not answer, nothing downstream is
+// must unwraps a call that must not fail. Go only allows a multi-value call as a function's sole argument, so this cannot also take *testing.T - it
+// panics instead, which the test framework reports as a failure. That is the right severity here: if Sonarr will not answer, nothing downstream is
 // meaningful.
 func must[T any](v T, err error) T {
 	if err != nil {
@@ -222,10 +207,8 @@ func must[T any](v T, err error) T {
 	return v
 }
 
-// status checks the status an operation answered with. The client already
-// errors on a status the definitions do not expect, so this is for the
-// operations that expect one of several, and to say in the test which one a
-// create or an update answers.
+// status checks the status an operation answered with. The client already errors on a status the definitions do not expect, so this is for the
+// operations that expect one of several, and to say in the test which one a create or an update answers.
 func status(t *testing.T, resp *http.Response, want int) {
 	t.Helper()
 
@@ -246,8 +229,7 @@ func requestOf(resp *http.Response) string {
 	return resp.Request.Method + " " + resp.Request.URL.Path
 }
 
-// poll calls f every half second until it returns true or the deadline
-// passes, and reports whether it did.
+// poll calls f every half second until it returns true or the deadline passes, and reports whether it did.
 func poll(timeout time.Duration, f func() bool) bool {
 	deadline := time.Now().Add(timeout)
 	for {
@@ -295,8 +277,7 @@ func queueCommand(ctx context.Context, name string) (*sonarr.CommandResource, er
 	return res.Answer, nil
 }
 
-// lookupSeries asks Sonarr, and through it SkyHook, for a show by its tvdb
-// id.
+// lookupSeries asks Sonarr, and through it SkyHook, for a show by its tvdb id.
 func lookupSeries(ctx context.Context, tvdb sonarr.TvdbID) (sonarr.SeriesResource, error) {
 	res, err := sc.GetSeriesLookup(ctx, "tvdb:"+strconv.Itoa(int(tvdb)))
 	if err != nil {
@@ -310,8 +291,7 @@ func lookupSeries(ctx context.Context, tvdb sonarr.TvdbID) (sonarr.SeriesResourc
 	return res.Answer[i], nil
 }
 
-// forAdding readies a looked-up show to be added: where it goes, its
-// profile, and that nothing is searched for.
+// forAdding readies a looked-up show to be added: where it goes, its profile, and that nothing is searched for.
 func forAdding(found *sonarr.SeriesResource, path string) sonarr.SeriesResource {
 	show := *found
 	show.QualityProfileId = profileID
@@ -327,10 +307,8 @@ func forAdding(found *sonarr.SeriesResource, path string) sonarr.SeriesResource 
 	return show
 }
 
-// seed builds the library: the root folder, the fakes as Sonarr's indexer
-// and download client, four series imported from their folders and one added
-// with none. It is idempotent, so a suite can run again against a container
-// that is still up.
+// seed builds the library: the root folder, the fakes as Sonarr's indexer and download client, four series imported from their folders and one added
+// with none. It is idempotent, so a suite can run again against a container that is still up.
 func seed(ctx context.Context) error {
 	profiles, err := sc.GetQualityProfile(ctx)
 	if err != nil {
@@ -394,8 +372,7 @@ func seed(ctx context.Context) error {
 		}
 	}
 
-	// the import refreshes each series from SkyHook, then scans its folder; a
-	// series already there has whatever files an earlier run left it
+	// the import refreshes each series from SkyHook, then scans its folder; a series already there has whatever files an earlier run left it
 	for _, f := range append(slices.Clone(seeded), breakingBad) {
 		var s sonarr.SeriesResource
 		if !poll(2*time.Minute, func() bool {
@@ -414,11 +391,8 @@ func seed(ctx context.Context) error {
 	return waitIdle(ctx)
 }
 
-// waitIdle waits for Sonarr to finish every command it has queued or
-// running. A series just added is refreshed and scanned, and then saved
-// whole once more as the add finishes; a test that edits it before that save
-// has its edit quietly overwritten, so the tests start only once Sonarr is
-// done.
+// waitIdle waits for Sonarr to finish every command it has queued or running. A series just added is refreshed and scanned, and then saved whole once
+// more as the add finishes; a test that edits it before that save has its edit quietly overwritten, so the tests start only once Sonarr is done.
 func waitIdle(ctx context.Context) error {
 	var busy []string
 	if poll(time.Minute, func() bool {
@@ -440,8 +414,7 @@ func waitIdle(ctx context.Context) error {
 	return fmt.Errorf("sonarr never finished %v", busy)
 }
 
-// seedDownloads points Sonarr at the fake indexer and download client, and
-// turns off the automatic re-search after a failure, so a failure a test
+// seedDownloads points Sonarr at the fake indexer and download client, and turns off the automatic re-search after a failure, so a failure a test
 // causes stays one failure rather than a fresh grab of the next release.
 func seedDownloads(ctx context.Context) error {
 	cfg, err := sc.GetConfigDownloadClient(ctx)
@@ -486,8 +459,7 @@ func seedDownloads(ctx context.Context) error {
 	}
 	downloadClient = dc.Id
 
-	// a container left up between runs has tried the fakes while they were
-	// down, and holds back a provider that failed until a test of it passes
+	// a container left up between runs has tried the fakes while they were down, and holds back a provider that failed until a test of it passes
 	// (IndexerFactory.Test and DownloadClientFactory.Test record either)
 	if _, err := sc.PostIndexerTest(ctx, idx); err != nil {
 		return fmt.Errorf("testing the fake indexer: %w", err)
@@ -521,8 +493,7 @@ func newIndexer(ctx context.Context, name string) sonarr.IndexerResource {
 	return idx
 }
 
-// newDownloadClient is a SABnzbd client at the fake, from Sonarr's own
-// schema.
+// newDownloadClient is a SABnzbd client at the fake, from Sonarr's own schema.
 func newDownloadClient(ctx context.Context, name string) sonarr.DownloadClientResource {
 	schemas := must(sc.GetDownloadClientSchema(ctx)).Answer
 	i := slices.IndexFunc(schemas, func(s sonarr.DownloadClientResource) bool { return s.Implementation == "Sabnzbd" })
@@ -578,8 +549,7 @@ func episodesOf(ctx context.Context, seriesID sonarr.SeriesID) []sonarr.EpisodeR
 	return must(sc.GetEpisode(ctx, sonarr.GetEpisodeOptions{SeriesId: seriesID, IncludeEpisodeFile: new(true)})).Answer
 }
 
-// episode finds an episode of a series' first season, where every fixture's
-// files and releases are.
+// episode finds an episode of a series' first season, where every fixture's files and releases are.
 func episode(ctx context.Context, t *testing.T, seriesID sonarr.SeriesID, number int) sonarr.EpisodeResource {
 	t.Helper()
 
@@ -601,10 +571,8 @@ func day(year int, month time.Month, d int) sonarr.Time {
 	return sonarr.Time{Time: time.Date(year, month, d, 0, 0, 0, 0, time.UTC)}
 }
 
-// mkdirAll makes a directory under the host side of the container's mounts
-// that Sonarr's own user can write in. MkdirAll's mode is filtered by the
-// umask, which on Linux leaves a directory only the test can write; chmod is
-// not.
+// mkdirAll makes a directory under the host side of the container's mounts that Sonarr's own user can write in. MkdirAll's mode is filtered by the
+// umask, which on Linux leaves a directory only the test can write; chmod is not.
 func mkdirAll(t *testing.T, base string, parts ...string) string {
 	t.Helper()
 

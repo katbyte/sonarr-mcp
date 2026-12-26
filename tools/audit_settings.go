@@ -13,8 +13,7 @@ import (
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 )
 
-// auditMonitoring finds monitoring that will miss episodes without anyone
-// noticing: nothing fails, the episodes are simply never looked for.
+// auditMonitoring finds monitoring that will miss episodes without anyone noticing: nothing fails, the episodes are simply never looked for.
 func (*registry) auditMonitoring(_ context.Context, s *snapshot, limit int) (auditOut, error) {
 	out := auditOut{Scanned: len(s.series)}
 	for i := range s.series {
@@ -67,16 +66,15 @@ func hasGenre(s *sonarr.SeriesResource, genres ...string) bool {
 	})
 }
 
-// looksAnime reports whether a series is anime by its genres: tagged Anime,
-// or animation in Japanese.
+// looksAnime reports whether a series is anime by its genres: tagged Anime, or animation in Japanese.
 func looksAnime(s *sonarr.SeriesResource) bool {
 	japanese := s.OriginalLanguage != nil && strings.EqualFold(s.OriginalLanguage.Name, "japanese")
 
 	return hasGenre(s, "anime") || japanese && hasGenre(s, "animation")
 }
 
-// formatOffMany is how many series folders have to be off the series folder format, and more than half of them, before it is the format that is
-// said to be off: a handful are folders to rename, a library of them is a setting to change.
+// formatOffMany is how many series folders have to be off the series folder format, and more than half of them, before it is the format that is said
+// to be off: a handful are folders to rename, a library of them is a setting to change.
 const formatOffMany = 10
 
 // auditSeriesSettings finds series whose own settings look wrong for them.
@@ -99,8 +97,8 @@ func (r *registry) auditSeriesSettings(ctx context.Context, s *snapshot, limit i
 		return auditOut{}, err
 	}
 
-	// the folders off the format are worked out before anything is listed, to tell a few folders to rename from a format most of the library does
-	// not follow, which is said once and first
+	// the folders off the format are worked out before anything is listed, to tell a few folders to rename from a format most of the library does not
+	// follow, which is said once and first
 	off := map[int]finding{}
 	withYear := 0
 	for i := range s.series {
@@ -159,8 +157,8 @@ func (r *registry) auditSeriesSettings(ctx context.Context, s *snapshot, limit i
 	return out, nil
 }
 
-// formatOff is the one finding for a library most of whose folders are not what the series folder format makes: the format is what to change, and
-// a finding a folder would say the same thing thousands of times.
+// formatOff is the one finding for a library most of whose folders are not what the series folder format makes: the format is what to change, and a
+// finding a folder would say the same thing thousands of times.
 func formatOff(example finding, off, withYear, series int) finding {
 	f := finding{
 		Subject: "series folder format", Problem: problemFolderOffFormat,
@@ -279,15 +277,13 @@ func (r *registry) auditProfiles(ctx context.Context, s *snapshot, limit int) (a
 	return out, nil
 }
 
-// lowSpace is when a root folder counts as running out of room: under this
-// many bytes free, or under lowSpacePercent of its disk.
+// lowSpace is when a root folder counts as running out of room: under this many bytes free, or under lowSpacePercent of its disk.
 const (
 	lowSpace        = 10 << 30
 	lowSpacePercent = 5
 )
 
-// auditHealth reports Sonarr's health checks and root folders short of
-// space.
+// auditHealth reports Sonarr's health checks and root folders short of space.
 func (r *registry) auditHealth(ctx context.Context, _ *snapshot, limit int) (auditOut, error) {
 	health, err := r.client.GetHealth(ctx)
 	if err != nil {
@@ -334,9 +330,9 @@ func (r *registry) auditHealth(ctx context.Context, _ *snapshot, limit int) (aud
 			total = disk.TotalSpace
 		}
 		if lowOnSpace(free, total) {
-			detail := humanSize(free) + " free"
+			detail := HumanSize(free) + " free"
 			if total > 0 {
-				detail += fmt.Sprintf(" of %s (%d%%)", humanSize(total), free*100/total)
+				detail += fmt.Sprintf(" of %s (%d%%)", HumanSize(total), free*100/total)
 			}
 			out.report(limit, finding{
 				Subject: root.Path, Problem: problemRootLowOnSpace, Detail: detail + ": imports will start failing when it fills",
@@ -348,8 +344,7 @@ func (r *registry) auditHealth(ctx context.Context, _ *snapshot, limit int) (aud
 	return out, nil
 }
 
-// lowOnSpace reports whether free space is under the threshold: an absolute
-// floor, or a share of the disk when its size is known.
+// lowOnSpace reports whether free space is under the threshold: an absolute floor, or a share of the disk when its size is known.
 func lowOnSpace(free, total int64) bool {
 	if free < lowSpace {
 		return true
@@ -358,17 +353,15 @@ func lowOnSpace(free, total int64) bool {
 	return total > 0 && free*100/total < lowSpacePercent
 }
 
-// backupStale is how old the newest backup may be before the audit says
-// so: Sonarr backs itself up every seven days unless told otherwise, so a
+// backupStale is how old the newest backup may be before the audit says so: Sonarr backs itself up every seven days unless told otherwise, so a
 // newest backup older than that means the schedule is off or failing.
 const backupStale = 8 * 24 * time.Hour
 
 // logErrorsSince is how far back the audit reads the log for errors.
 const logErrorsSince = 24 * time.Hour
 
-// auditServer reports what is wrong with Sonarr itself rather than the
-// library: no backup worth restoring, a release newer than the one running,
-// and the errors it has logged in the last day, grouped by what logged them.
+// auditServer reports what is wrong with Sonarr itself rather than the library: no backup worth restoring, a release newer than the one running, and
+// the errors it has logged in the last day, grouped by what logged them.
 func (r *registry) auditServer(ctx context.Context, _ *snapshot, limit int) (auditOut, error) {
 	backups, err := r.client.GetSystemBackup(ctx)
 	if err != nil {
@@ -453,6 +446,5 @@ func (r *registry) auditServer(ctx context.Context, _ *snapshot, limit int) (aud
 	return out, nil
 }
 
-// logErrorsPage is how many of the newest errors the audit reads: enough
-// for a day of them, and a page Sonarr answers at once.
+// logErrorsPage is how many of the newest errors the audit reads: enough for a day of them, and a page Sonarr answers at once.
 const logErrorsPage = 500

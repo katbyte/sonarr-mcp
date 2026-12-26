@@ -19,8 +19,7 @@ func trim(t *testing.T, key, body string) string {
 	return string(out)
 }
 
-// Every alias of every show, cut to the suite's: each kept entry exactly as
-// it came.
+// Every alias of every show, cut to the suite's: each kept entry exactly as it came.
 func TestSceneMappings(t *testing.T) {
 	t.Parallel()
 
@@ -38,8 +37,7 @@ func TestSceneMappings(t *testing.T) {
 	}
 }
 
-// XEM's names are keyed by id, its mapped series a list of ids; the rest of
-// the answer is kept as it is.
+// XEM's names are keyed by id, its mapped series a list of ids; the rest of the answer is kept as it is.
 func TestXEM(t *testing.T) {
 	t.Parallel()
 
@@ -53,8 +51,7 @@ func TestXEM(t *testing.T) {
 	}
 }
 
-// An answer that is not what the trim expects fails the recording rather
-// than being stored cut to nothing.
+// An answer that is not what the trim expects fails the recording rather than being stored cut to nothing.
 func TestUnexpectedAnswers(t *testing.T) {
 	t.Parallel()
 

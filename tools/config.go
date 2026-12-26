@@ -25,8 +25,7 @@ type profileRow struct {
 	Series            int                     `json:"series"                     jsonschema:"series on this profile"`
 }
 
-// allowedQualities flattens a profile's items, best first as Sonarr orders
-// them (the items are stored worst first), into the qualities it allows.
+// allowedQualities flattens a profile's items, best first as Sonarr orders them (the items are stored worst first), into the qualities it allows.
 func allowedQualities(items []sonarr.QualityProfileQualityItemResource) []string {
 	var out []string
 	for _, it := range slices.Backward(items) {
@@ -199,8 +198,7 @@ func registerConfigTools(r *registry) {
 			return nil, tagOut{}, errors.New("label is required")
 		}
 
-		// the list is read to see the label is not there, then added to: two
-		// calls making one tag take turns, and the second is told it exists
+		// the list is read to see the label is not there, then added to: two calls making one tag take turns, and the second is told it exists
 		unlock := r.locking().ByString(tagsLock)
 		defer unlock()
 
@@ -416,7 +414,7 @@ func registerConfigTools(r *registry) {
 
 func projectRootFolder(f *sonarr.RootFolderResource, series []sonarr.SeriesResource) rootFolderRow {
 	row := rootFolderRow{
-		ID: f.Id, Path: f.Path, Accessible: boolv(f.Accessible), FreeSpace: humanSize(f.FreeSpace), UnmappedTotal: len(f.UnmappedFolders),
+		ID: f.Id, Path: f.Path, Accessible: boolv(f.Accessible), FreeSpace: HumanSize(f.FreeSpace), UnmappedTotal: len(f.UnmappedFolders),
 	}
 	for i := range series {
 		if inFolder(series[i].Path, f.Path) {

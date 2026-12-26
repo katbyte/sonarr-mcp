@@ -1,66 +1,23 @@
-// Package cli implements the sonarr-mcp command line interface: the cobra commands, flag and
-// config handling, and the MCP server exposing Sonarr's library, download and audit tools to
-// AI clients.
+// Package cli implements the sonarr-mcp command line interface: the commands, the settings each takes, and the MCP server exposing Sonarr's library,
+// download and audit tools to AI clients.
 package cli
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 
+	"github.com/katbyte/go-kt/text"
 	"github.com/katbyte/go-kt/version"
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 	"github.com/katbyte/sonarr-mcp/tools"
 	"github.com/spf13/cobra"
-	"github.com/spf13/viper"
 )
 
-// humanBytes renders a byte count the way a person reads disk space.
-func humanBytes(n int64) string {
-	const unit = 1024
-	if n < unit {
-		return fmt.Sprintf("%d B", n)
-	}
-	div, exp := int64(unit), 0
-	for v := n / unit; v >= unit; v /= unit {
-		div *= unit
-		exp++
-	}
-
-	return fmt.Sprintf("%.1f %ciB", float64(n)/float64(div), "KMGTPE"[exp])
-}
-
-// firstSentence trims a tool description to its opening sentence, so the list
-// stays one line per tool.
-func firstSentence(s string) string {
-	if i := strings.Index(s, ". "); i > 0 {
-		return s[:i+1]
-	}
-
-	return s
-}
-
-func ValidateParams(params []string) func(cmd *cobra.Command, args []string) error {
-	return func(_ *cobra.Command, _ []string) error {
-		for _, p := range params {
-			if viper.GetString(p) != "" {
-				continue
-			}
-			return errors.New(p + " parameter can't be empty")
-		}
-
-		return nil
-	}
-}
-
-// connectionParams are the flags every command that talks to Sonarr needs.
-var connectionParams = []string{"server", "token"}
-
-// toolsetOrder is how `sonarr-mcp tools` lists the sets: the base first,
-// then the job most sessions are for.
+// toolsetOrder is how `sonarr-mcp tools` lists the sets: the base first, then the job most sessions are for.
 var toolsetOrder = []string{"core", "curation", "library", "admin", "settings"}
 
-func Make() (*cobra.Command, error) {
+// Make is the command tree the binary runs. The settings are made here and handed to each command, which reads them before it runs.
+func Make() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "sonarr-mcp [command]",
 		Short: "sonarr-mcp is an MCP server and CLI that audits a Sonarr library and fixes what it finds",
@@ -73,6 +30,7 @@ Complete documentation is available at https://github.com/katbyte/sonarr-mcp`,
 			return nil
 		},
 	}
+	f := configureFlags(root)
 
 	root.AddCommand(&cobra.Command{
 		Use:           "version",
@@ -93,20 +51,24 @@ with its kind (read, write or delete) and what it does.
 
 Needs no server: it reports what would be registered, not what a server accepts.
 
-  sonarr-mcp tools                        # the default set (core)
-  sonarr-mcp tools --toolsets all         # every tool
-  sonarr-mcp tools --toolsets curation    # audits and the tools that fix what they find
-  sonarr-mcp tools --read-only            # only the tools that never change state
-  sonarr-mcp tools -q                     # names only`,
+  sonarr-mcp tools                                      # the default set (core)
+  sonarr-mcp tools --toolsets all                       # every tool that only reads
+  sonarr-mcp tools --toolsets curation --enable-write   # audits and the tools that fix what they find
+  sonarr-mcp tools --toolsets all --enable-write --ask  # every tool but the deletes, each that changes asking first
+  sonarr-mcp tools -q                                   # names only`,
 		Args:          cobra.NoArgs,
+		PreRunE:       func(cmd *cobra.Command, _ []string) error { return f.load(cmd) },
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			cmd.SilenceUsage = true
 			out := cmd.OutOrStdout()
 			quiet, _ := cmd.Flags().GetBool("quiet")
 
-			f := GetFlags()
-			list, err := tools.Describe(f.ToolOptions())
+			opts, err := f.ToolOptions()
+			if err != nil {
+				return err
+			}
+			list, err := tools.Describe(opts)
 			if err != nil {
 				return err
 			}
@@ -123,10 +85,19 @@ Needs no server: it reports what would be registered, not what a server accepts.
 				byset[t.Toolset] = append(byset[t.Toolset], t)
 			}
 			counts := map[string]int{}
+			asks := 0
 			for _, t := range list {
 				counts[t.Kind]++
+				if t.Asks {
+					asks++
+				}
 			}
 
+			// a tool that asks the person first says so beside its kind
+			width := 6
+			if asks > 0 {
+				width = 12
+			}
 			for _, set := range toolsetOrder {
 				in := byset[set]
 				if len(in) == 0 {
@@ -134,12 +105,21 @@ Needs no server: it reports what would be registered, not what a server accepts.
 				}
 				_, _ = fmt.Fprintf(out, "\n%s (%d)\n", set, len(in))
 				for _, t := range in {
-					_, _ = fmt.Fprintf(out, "  %-32s %-6s %s\n", t.Name, t.Kind, firstSentence(t.Description))
+					kind := t.Kind
+					if t.Asks {
+						kind += ", asks"
+					}
+					_, _ = fmt.Fprintf(out, "  %-32s %-*s %s\n", t.Name, width, kind, text.FirstSentence(t.Description))
 				}
 			}
-			_, _ = fmt.Fprintf(out, "\n%d tools: %d read, %d write, %d delete\n",
-				len(list), counts["read"], counts["write"], counts["delete"])
-			if !f.EnableDelete {
+			_, _ = fmt.Fprintf(out, "\n%d tools: %d read, %d write, %d delete\n", len(list), counts["read"], counts["write"], counts["delete"])
+			if asks > 0 {
+				_, _ = fmt.Fprintf(out, "%d ask the person at the client before each call (--ask)\n", asks)
+			}
+			switch {
+			case !opts.EnableWrite:
+				_, _ = fmt.Fprintln(out, "only tools that read are listed; --enable-write registers the ones that change something, and --enable-delete beside it the ones that delete; --ask beside them has each ask the person at the client first")
+			case !opts.EnableDelete:
 				_, _ = fmt.Fprintln(out, "delete tools are hidden; --enable-delete registers them")
 			}
 			_, _ = fmt.Fprintf(out, "\ntoolsets: all, %s\n", strings.Join(tools.ToolsetNames(), ", "))
@@ -158,13 +138,13 @@ Needs no server: it reports what would be registered, not what a server accepts.
 		Short:         "Check connectivity and print Sonarr's version and root folders",
 		Long:          `Connects to the configured Sonarr and prints its name, version and operating system, how many series it holds, and its root folders with their free space.`,
 		Args:          cobra.NoArgs,
-		PreRunE:       ValidateParams(connectionParams),
+		PreRunE:       func(cmd *cobra.Command, _ []string) error { return f.connection(cmd) },
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			cmd.SilenceUsage = true
 			out := cmd.OutOrStdout()
 
-			client, err := GetFlags().NewClient()
+			client, err := f.NewClient()
 			if err != nil {
 				return err
 			}
@@ -184,18 +164,14 @@ Needs no server: it reports what would be registered, not what a server accepts.
 
 			s := status.Answer
 			_, _ = fmt.Fprintf(out, "%s %s on %s at %s - %d series\n", s.InstanceName, s.Version, s.OsName, client.Client.BaseURL, len(series.Answer))
-			for _, f := range folders.Answer {
-				_, _ = fmt.Fprintf(out, "  root folder %s - %s free, %d folders not in Sonarr\n", f.Path, humanBytes(f.FreeSpace), len(f.UnmappedFolders))
+			for _, folder := range folders.Answer {
+				_, _ = fmt.Fprintf(out, "  root folder %s - %s free, %d folders not in Sonarr\n", folder.Path, tools.HumanSize(folder.FreeSpace), len(folder.UnmappedFolders))
 			}
 			return nil
 		},
 	})
 
-	root.AddCommand(serveCmd())
+	root.AddCommand(serveCmd(f))
 
-	if err := configureFlags(root); err != nil {
-		return nil, fmt.Errorf("unable to configure flags: %w", err)
-	}
-
-	return root, nil
+	return root
 }

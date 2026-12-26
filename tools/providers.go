@@ -13,9 +13,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// providerSettings are a provider's plain settings - its URL, host, category
-// - with the credentials left out: Sonarr marks each field's privacy, and only
-// the ordinary ones are returned.
+// providerSettings are a provider's plain settings - its URL, host, category - with the credentials left out: Sonarr marks each field's privacy, and
+// only the ordinary ones are returned.
 func providerSettings(fields []sonarr.Field) map[string]any {
 	out := map[string]any{}
 	for _, f := range fields {
@@ -69,8 +68,7 @@ func testResults(results []sonarr.ProviderTestAllResult, names map[int]string) [
 	return out
 }
 
-// testOne is the outcome of testing one provider: a validation failure is an
-// answer, not an error.
+// testOne is the outcome of testing one provider: a validation failure is an answer, not an error.
 func testOne(name string, err error) (testRow, error) {
 	row := testRow{Name: name, OK: err == nil}
 	if err == nil {
@@ -151,8 +149,7 @@ func registerProviderTools(r *registry) {
 			names[i.Id] = i.Name
 		}
 		if in.Name == "" {
-			// Sonarr answers 400 when any fails, with every result all the
-			// same; the SDK takes that as an answer, not an error
+			// Sonarr answers 400 when any fails, with every result all the same; the SDK takes that as an answer, not an error
 			all, testErr := sc.PostIndexerTestAll(ctx)
 			if testErr != nil {
 				return nil, testOut{}, testErr
@@ -223,8 +220,7 @@ func registerProviderTools(r *registry) {
 			names[c.Id] = c.Name
 		}
 		if in.Name == "" {
-			// Sonarr answers 400 when any fails, with every result all the
-			// same; the SDK takes that as an answer, not an error
+			// Sonarr answers 400 when any fails, with every result all the same; the SDK takes that as an answer, not an error
 			all, testErr := sc.PostDownloadClientTestAll(ctx)
 			if testErr != nil {
 				return nil, testOut{}, testErr

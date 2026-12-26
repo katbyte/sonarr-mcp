@@ -43,7 +43,7 @@ func projectQueue(q *sonarr.QueueResource) queueRow {
 	row := queueRow{
 		ID: q.Id, SeriesID: q.SeriesId, Season: q.SeasonNumber, Title: q.Title,
 		Status: string(q.Status), State: string(q.TrackedDownloadState), Health: string(q.TrackedDownloadStatus),
-		Error: q.ErrorMessage, Size: humanSize(int64(q.Size)), TimeLeft: q.Timeleft, Quality: qualityName(q.Quality),
+		Error: q.ErrorMessage, Size: HumanSize(int64(q.Size)), TimeLeft: q.Timeleft, Quality: qualityName(q.Quality),
 		Protocol: string(q.Protocol), DownloadClient: q.DownloadClient, Indexer: q.Indexer, Added: stamp(q.Added.Time),
 		OutputPath: q.OutputPath, DownloadID: q.DownloadId,
 	}
@@ -83,14 +83,11 @@ func (r *registry) queueAll(ctx context.Context) ([]sonarr.QueueResource, error)
 	return res.Items, nil
 }
 
-// queueWait is how long a tool that has just grabbed something waits for
-// Sonarr to check the download clients.
+// queueWait is how long a tool that has just grabbed something waits for Sonarr to check the download clients.
 const queueWait = 30 * time.Second
 
-// refreshQueue has Sonarr check its download clients now. A grab reaches
-// the queue only when Sonarr next checks them - a few seconds after the
-// grab, or a minute on its own schedule - so a tool that has just grabbed
-// and is about to report the queue asks for the check first.
+// refreshQueue has Sonarr check its download clients now. A grab reaches the queue only when Sonarr next checks them - a few seconds after the grab,
+// or a minute on its own schedule - so a tool that has just grabbed and is about to report the queue asks for the check first.
 func (r *registry) refreshQueue(ctx context.Context) error {
 	sent, err := r.client.RefreshMonitoredDownloads(ctx, sonarr.RefreshMonitoredDownloadsCommand{})
 	_, err = r.settleCommand(ctx, "RefreshMonitoredDownloads", queueWait, sent, err)
@@ -98,11 +95,9 @@ func (r *registry) refreshQueue(ctx context.Context) error {
 	return err
 }
 
-// queueFor is what the queue holds for a series, or for some of its
-// episodes. fresh has Sonarr check the download clients first, for what was
-// just grabbed. A search that was only queued has grabbed nothing yet, and
-// the check is a command of its own that would wait its turn behind it, so
-// such a search reads the queue as it stands.
+// queueFor is what the queue holds for a series, or for some of its episodes. fresh has Sonarr check the download clients first, for what was just
+// grabbed. A search that was only queued has grabbed nothing yet, and the check is a command of its own that would wait its turn behind it, so such a
+// search reads the queue as it stands.
 func (r *registry) queueFor(ctx context.Context, seriesID sonarr.SeriesID, episodeIDs []sonarr.EpisodeID, fresh bool) ([]queueRow, error) {
 	if fresh {
 		if err := r.refreshQueue(ctx); err != nil {
@@ -128,8 +123,7 @@ func (r *registry) queueFor(ctx context.Context, seriesID sonarr.SeriesID, episo
 	return out, nil
 }
 
-// historyEvents are the history event names a caller filters by, and the
-// ids the history endpoint takes for them.
+// historyEvents are the history event names a caller filters by, and the ids the history endpoint takes for them.
 var historyEvents = map[string]int{
 	"grabbed": 1, "seriesfolderimported": 2, "downloadfolderimported": 3, "downloadfailed": 4,
 	"episodefiledeleted": 5, "episodefilerenamed": 6, "downloadignored": 7,
@@ -178,8 +172,7 @@ func projectHistory(h *sonarr.HistoryResource) historyRow {
 		ID: h.Id, Date: stamp(h.Date.Time), Event: string(h.EventType), SourceTitle: h.SourceTitle, Quality: qualityName(h.Quality),
 		Indexer: h.Data["indexer"], Client: h.Data["downloadClientName"], DownloadID: h.DownloadId,
 	}
-	// downloadClient is the client's kind (SABnzbd), downloadClientName the
-	// one its owner named; older entries have only the kind
+	// downloadClient is the client's kind (SABnzbd), downloadClientName the one its owner named; older entries have only the kind
 	if row.Client == "" {
 		row.Client = h.Data["downloadClient"]
 	}
@@ -248,8 +241,7 @@ func registerQueueTools(r *registry) {
 			if seriesID != 0 && q.SeriesId != seriesID {
 				continue
 			}
-			// needing attention is what the stuck downloads audit says it is,
-			// so the two never disagree about a download
+			// needing attention is what the stuck downloads audit says it is, so the two never disagree about a download
 			if problem, _ := stuckProblem(q, now.Sub(q.Added.Time)); in.Issues && problem == "" {
 				continue
 			}
@@ -331,8 +323,7 @@ func registerQueueTools(r *registry) {
 			}
 			out.Grabbed = append(out.Grabbed, all[i].Title)
 		}
-		// every one checked first, then all of them in one call: none is
-		// grabbed when one of them is refused
+		// every one checked first, then all of them in one call: none is grabbed when one of them is refused
 		if _, err := client.PostQueueGrabBulk(ctx, sonarr.QueueBulkResource{Ids: in.IDs}); err != nil {
 			return nil, grabOut{}, err
 		}
@@ -397,8 +388,7 @@ func registerHistoryTools(r *registry) {
 			return res.Answer.Records, res.Answer.TotalRecords, nil
 		}
 
-		// with no age asked for, Sonarr does the paging and says how many
-		// there are in all
+		// with no age asked for, Sonarr does the paging and says how many there are in all
 		if in.Days <= 0 {
 			records, paged, err := mcpregistry.Window(in.PageIn, fetch)
 			if err != nil {
@@ -412,8 +402,7 @@ func registerHistoryTools(r *registry) {
 			return nil, out, nil
 		}
 
-		// Sonarr cannot filter by age, so the entries are read newest first
-		// until the first one older than the cutoff, and paged from those
+		// Sonarr cannot filter by age, so the entries are read newest first until the first one older than the cutoff, and paged from those
 		cutoff := time.Now().AddDate(0, 0, -in.Days)
 		var rows []historyRow
 		opts.Page, opts.PageSize = nil, new(historyPage)
@@ -525,12 +514,10 @@ func registerHistoryTools(r *registry) {
 	})
 }
 
-// historyPage is how many history entries are read at a time when Sonarr is
-// read through rather than asked for one page.
+// historyPage is how many history entries are read at a time when Sonarr is read through rather than asked for one page.
 const historyPage = 250
 
-// historyScan is how many recent history entries historyEntry looks through:
-// Sonarr has no read of one entry by id, and the entries a caller has just
+// historyScan is how many recent history entries historyEntry looks through: Sonarr has no read of one entry by id, and the entries a caller has just
 // been shown are the recent ones.
 const historyScan = 2000
 

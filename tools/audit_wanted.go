@@ -81,15 +81,15 @@ func (r *registry) auditMissingEpisodes(ctx context.Context, s *snapshot, limit 
 		if err != nil {
 			return auditOut{}, err
 		}
-		var missing []*sonarr.EpisodeResource
+		var missing []*auditEpisode
 		allAired := 0
 		for i := range eps {
 			e := &eps[i]
-			if e.SeasonNumber != k.number || !aired(e, now) {
+			if e.SeasonNumber != k.number || !e.aired(now) {
 				continue
 			}
 			allAired++
-			if boolv(e.Monitored) && e.EpisodeFileId == 0 && !boolv(e.HasFile) {
+			if boolv(e.Monitored) && e.EpisodeFileID == 0 && !boolv(e.HasFile) {
 				missing = append(missing, e)
 			}
 		}
@@ -97,14 +97,14 @@ func (r *registry) auditMissingEpisodes(ctx context.Context, s *snapshot, limit 
 		if len(missing) == 0 {
 			continue
 		}
-		slices.SortStableFunc(missing, func(a, b *sonarr.EpisodeResource) int { return a.AirDateUtc.Compare(b.AirDateUtc.Time) })
+		slices.SortStableFunc(missing, func(a, b *auditEpisode) int { return a.AirDateUtc.Compare(b.AirDateUtc.Time) })
 
 		labels := make([]string, 0, len(missing))
 		downloading, searched := 0, 0
 		for _, e := range missing {
 			labels = append(labels, episodeLabel(e.SeasonNumber, e.EpisodeNumber))
 			switch {
-			case queued[e.Id]:
+			case queued[e.ID]:
 				downloading++
 			case !e.LastSearchTime.IsZero():
 				searched++
@@ -151,9 +151,9 @@ func shortList(items []string, n int) string {
 	return strings.Join(items[:n], ", ") + fmt.Sprintf(" and %d more", len(items)-n)
 }
 
-// auditCutoffUnmet finds, series by series, the files of monitored episodes that fall short of what their profile upgrades until: its quality
-// cutoff, as Sonarr's own Cutoff Unmet list has it, or the custom format score it asks for, which that list never looks at. It reads each series'
-// files and episodes itself: Sonarr's list is every such episode with its file, hundreds of thousands of rows on a big library.
+// auditCutoffUnmet finds, series by series, the files of monitored episodes that fall short of what their profile upgrades until: its quality cutoff,
+// as Sonarr's own Cutoff Unmet list has it, or the custom format score it asks for, which that list never looks at. It reads each series' files and
+// episodes itself: Sonarr's list is every such episode with its file, hundreds of thousands of rows on a big library.
 func (*registry) auditCutoffUnmet(ctx context.Context, s *snapshot, limit int) (auditOut, error) {
 	profiles, err := s.qualityProfiles(ctx)
 	if err != nil {
@@ -169,9 +169,8 @@ func (*registry) auditCutoffUnmet(ctx context.Context, s *snapshot, limit int) (
 		labels                 []string
 		byQuality              map[string]int
 		lowScore               int
-		// noUpgrades is a profile with Upgrades Allowed off - which Sonarr's
-		// own default profiles are - so Sonarr lists these files and will
-		// never replace one by itself
+		// noUpgrades is a profile with Upgrades Allowed off - which Sonarr's own default profiles are - so Sonarr lists these files and will never
+		// replace one by itself
 		noUpgrades bool
 	}
 	groups := map[sonarr.SeriesID]*group{}
@@ -201,26 +200,26 @@ func (*registry) auditCutoffUnmet(ctx context.Context, s *snapshot, limit int) (
 		monitored := map[sonarr.EpisodeFileID]bool{}
 		numbers := episodeNumbers(eps)
 		for j := range eps {
-			if eps[j].EpisodeFileId > 0 && boolv(eps[j].Monitored) {
-				monitored[eps[j].EpisodeFileId] = true
+			if eps[j].EpisodeFileID > 0 && boolv(eps[j].Monitored) {
+				monitored[eps[j].EpisodeFileID] = true
 			}
 		}
 		// in the order the episodes run, so the first few named are the first few of the series
-		first := func(f *sonarr.EpisodeFileResource) int {
-			if of := numbers[f.Id]; len(of) > 0 {
+		first := func(f *auditFile) int {
+			if of := numbers[f.ID]; len(of) > 0 {
 				return slices.Min(of)
 			}
 
 			return 0
 		}
 		files = slices.Clone(files)
-		slices.SortStableFunc(files, func(a, b sonarr.EpisodeFileResource) int {
+		slices.SortStableFunc(files, func(a, b auditFile) int {
 			return cmp.Or(cmp.Compare(a.SeasonNumber, b.SeasonNumber), cmp.Compare(first(&a), first(&b)))
 		})
 		for _, f := range files {
 			quality := boolv(f.QualityCutoffNotMet)
 			score := p.CutoffFormatScore > 0 && f.CustomFormatScore < p.CutoffFormatScore
-			if !monitored[f.Id] || !quality && !score {
+			if !monitored[f.ID] || !quality && !score {
 				continue // unwanted, or good enough on both counts
 			}
 
@@ -234,7 +233,7 @@ func (*registry) auditCutoffUnmet(ctx context.Context, s *snapshot, limit int) (
 				order = append(order, series.Id)
 			}
 			g.byQuality[qualityName(f.Quality)]++
-			label := episodeLabel(f.SeasonNumber, numbers[f.Id]...) + " " + qualityName(f.Quality)
+			label := episodeLabel(f.SeasonNumber, numbers[f.ID]...) + " " + qualityName(f.Quality)
 			if !quality {
 				// good enough on quality, and short of the score alone
 				g.lowScore++
@@ -259,8 +258,7 @@ func (*registry) auditCutoffUnmet(ctx context.Context, s *snapshot, limit int) (
 			problem = problemBelowFormatCutoff
 		}
 		fix := "series_search, or episode_search for the ones that matter"
-		// with upgrades off Sonarr rejects every release for an episode that
-		// has a file, searched for by hand or not
+		// with upgrades off Sonarr rejects every release for an episode that has a file, searched for by hand or not
 		if g.noUpgrades {
 			detail += "; the profile has Upgrades Allowed off, so Sonarr will not replace them, on its own or when searched for"
 			fix = "profile_edit (in the settings toolset) the profile with upgrade_allowed true, then " + fix
@@ -275,9 +273,9 @@ func (*registry) auditCutoffUnmet(ctx context.Context, s *snapshot, limit int) (
 }
 
 // auditNoFiles lists every series Sonarr records no file for, one finding each, and says which it is: wanted and never fetched, with nothing of it
-// monitored, with files in its folder Sonarr does not track, with no episode Sonarr knows of, or with no air dates. A series that has not aired
-// yet has nothing to fetch, so it is left out. Which series those are comes from the series list; the episodes and the folder are read only for
-// the series listed.
+// monitored, with files in its folder Sonarr does not track, with no episode Sonarr knows of, or with no air dates. A series that has not aired yet
+// has nothing to fetch, so it is left out. Which series those are comes from the series list; the episodes and the folder are read only for the
+// series listed.
 func (r *registry) auditNoFiles(ctx context.Context, s *snapshot, limit int) (auditOut, error) {
 	out := auditOut{Scanned: len(s.series)}
 	now := time.Now()
@@ -332,11 +330,11 @@ func notAiredYet(series *sonarr.SeriesResource, now time.Time) bool {
 	return series.Status == sonarr.SeriesStatusTypeUpcoming || series.FirstAired.After(now)
 }
 
-// noFiles is the finding for a series with no files: which of the five kinds it is, since each is put right a different way. A series none of
-// whose episodes has aired, with one to come, has none: there is nothing to fetch until it airs.
-func noFiles(series *sonarr.SeriesResource, eps []sonarr.EpisodeResource, disk []string, queued map[sonarr.EpisodeID]bool, now time.Time) (finding, bool) {
+// noFiles is the finding for a series with no files: which of the five kinds it is, since each is put right a different way. A series none of whose
+// episodes has aired, with one to come, has none: there is nothing to fetch until it airs.
+func noFiles(series *sonarr.SeriesResource, eps []auditEpisode, disk []string, queued map[sonarr.EpisodeID]bool, now time.Time) (finding, bool) {
 	// a special nobody monitors says nothing about a show that has seasons: one often airs before the show itself does
-	seasons := slices.ContainsFunc(eps, func(e sonarr.EpisodeResource) bool { return e.SeasonNumber > 0 })
+	seasons := slices.ContainsFunc(eps, func(e auditEpisode) bool { return e.SeasonNumber > 0 })
 	known, shown, wanted, downloading := 0, 0, 0, 0
 	var next time.Time
 	for i := range eps {
@@ -345,7 +343,7 @@ func noFiles(series *sonarr.SeriesResource, eps []sonarr.EpisodeResource, disk [
 			continue
 		}
 		known++
-		if !aired(e, now) {
+		if !e.aired(now) {
 			date := e.AirDateUtc.Time
 			if date.IsZero() {
 				date = e.AirDate.Time
@@ -360,7 +358,7 @@ func noFiles(series *sonarr.SeriesResource, eps []sonarr.EpisodeResource, disk [
 		if boolv(e.Monitored) {
 			wanted++
 		}
-		if boolv(e.Monitored) && queued[e.Id] {
+		if boolv(e.Monitored) && queued[e.ID] {
 			downloading++
 		}
 	}

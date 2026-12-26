@@ -8,24 +8,58 @@
 ![lint](https://github.com/katbyte/sonarr-mcp/actions/workflows/pr-golangci-lint.yaml/badge.svg)
 [![coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/katbyte/sonarr-mcp/badges/coverage.json)](https://github.com/katbyte/sonarr-mcp/actions/workflows/coverage.yaml)
 
-sonarr-mcp lets an AI assistant find what has gone wrong in a [Sonarr](https://sonarr.tv) library, and fix it.
+Lets a model find what has gone wrong in a [Sonarr](https://sonarr.tv) library, and fix it, from any [MCP](https://modelcontextprotocol.io) client.
 
-**Detection is code, correction is judgment.** The server checks the whole library and hands back a short list of problems, each with the tool that fixes it. The assistant only has to decide what to do.
+**Detection is code, correction is judgment.** The server checks the whole library and hands back a short list of problems, each with the tool that fixes it. The model only has to decide what to do.
 
-Install it, and register it with Claude Code:
+## Install
+
+Take a binary from [the releases](https://github.com/katbyte/sonarr-mcp/releases), run the image `ghcr.io/katbyte/sonarr-mcp`, or `go install github.com/katbyte/sonarr-mcp@latest`. It is written for Sonarr 4.0.20.
+
+## Quick start
+
+The key is in Sonarr under Settings, General, Security.
 
 ```bash
-go install github.com/katbyte/sonarr-mcp@latest
-claude mcp add sonarr -e SONARR_SERVER=http://nas:8989 -e SONARR_TOKEN=... -e SONARR_TOOLSETS=curation -- sonarr-mcp serve
+export SONARR_SERVER=https://nas:8989
+export SONARR_TOKEN=...
+sonarr-mcp info
 ```
 
-Then ask for `audit_all`. It says where the library needs work.
+Register the server with Claude Code, then ask for `audit_all`. It only reads unless `--enable-write` is given, which loads the tools that fix what the audits find.
 
-It is an [MCP](https://modelcontextprotocol.io) server, so Claude Desktop and any other MCP client work too.
+```bash
+claude mcp add sonarr -e SONARR_SERVER=https://nas:8989 -e SONARR_TOKEN=... -e SONARR_TOOLSETS=curation -- sonarr-mcp serve
+```
 
-## The audits
+## What is here
 
-There are 18, and `audit_all` runs them all. Each checks the whole library for one thing that goes wrong.
+| | |
+|---|---|
+| `sdk/sonarr` | a typed client with a method for each of the 239 operations of Sonarr's v3 API, generated from Sonarr's own description of it |
+| `tools` | the 142 MCP tools, and which of them a session gets |
+| `sonarr-mcp serve` | the MCP server, over stdio or HTTP |
+| `sonarr-mcp tools` | lists the tools the flags would load, with no server |
+| `sonarr-mcp info` | checks the address and key, and shows the root folders |
+
+## Toolsets
+
+A session loads `core` unless `--toolsets` names others, or `all`. It only reads until `--enable-write` is given, and deletes nothing until `--enable-delete` is given as well. A delete, a restart and a restore wait for `confirm`, and `--ask` has each change wait for your yes at the client.
+
+| toolset | what it is for | tools | ~tokens |
+|---|---|---|---|
+| `core` | Find and read series, episodes and the queue. | 6 | 1,000 |
+| `library` | Add shows and root folders. | 11 | 1,800 |
+| `curation` | Every audit, and what fixes their findings. | 54 | 9,500 |
+| `admin` | Health, logs, backups and restarts. | 26 | 3,500 |
+| `settings` | Set Sonarr up: indexers, download clients, profiles, rules. | 54 | 10,400 |
+| `all` | Everything. | 127 | 22,100 |
+
+Counts include `core` and are with `--enable-write`. The 15 tools that delete are extra. [Toolsets](docs/toolsets.md) covers choosing single tools, and [Tools](docs/tools.md) lists every tool and the rules they follow.
+
+## Audits
+
+There are 18, and `audit_all` runs them all. They only read. Each name links to its full rules.
 
 | audit | what it catches |
 |---|---|
@@ -49,113 +83,50 @@ There are 18, and `audit_all` runs them all. Each checks the whole library for o
 | [`audit_health`](docs/audits.md#audit_health) | Sonarr's own health warnings, and disks running low. |
 | [`audit_server`](docs/audits.md#audit_server) | No recent backup, an update waiting, errors in the log. Fix with `backup_create`. |
 
-The rules behind each audit are in [docs/audits.md](docs/audits.md).
+## Settings
 
-## What else is in the box
-
-- **142 tools.** Look through the library, search and grab, import and rename, change Sonarr's settings, and run backups and restarts. See [docs/tools.md](docs/tools.md).
-- **Small by default.** Six read-only tools load unless you ask for more.
-- **Careful by default.** Nothing can be deleted until you turn deleting on, and each delete then waits to be confirmed.
-- **A Go client.** `sdk/sonarr` covers all 239 operations of Sonarr's v3 API, and works on its own. See [docs/sdk.md](docs/sdk.md).
-- **Tested against a real Sonarr.** Every tool runs against Sonarr 4.0.20 in Docker. Searches really grab, and downloads really import.
-
-## Configuration
-
-Set these as environment variables, as flags, or in a config file. Only the first two are required.
-
-| Variable | Flag | What it does |
+| flag | environment | what it is |
 |---|---|---|
-| `SONARR_SERVER` | `--server` | Sonarr's address, such as `http://nas:8989`. |
-| `SONARR_TOKEN` | `--token` | Sonarr's API key, from Settings → General → Security. |
-| `SONARR_TOOLSETS` | `--toolsets` | Which groups of tools load. See [Tools](#tools). |
-| `SONARR_READ_ONLY` | `--read-only` | Load only the tools that change nothing. |
-| `SONARR_ENABLE_DELETE` | `--enable-delete` | Load the tools that delete. |
-| `SONARR_ALLOW_TOOLS` | `--allow-tools` | Load these tools, by name. |
-| `SONARR_DENY_TOOLS` | `--deny-tools` | Never load these tools. |
-| `SONARR_LISTEN` | `--listen` | Serve over HTTP on this address. |
-| `SONARR_AUTH_TOKEN` | `--auth-token` | The token HTTP clients must send. |
-| `SONARR_ALLOW_NO_AUTH` | `--allow-no-auth` | Serve HTTP with no token, open to anyone who can reach it. |
-| `SONARR_LOG` | | How much to log: `WARN` (the default), `INFO` or `TRACE`. |
+| `--server` | `SONARR_SERVER` | Sonarr's address: `https://nas:8989` |
+| `--token` | `SONARR_TOKEN` | Sonarr's API key |
+| `--allow-http` | `SONARR_ALLOW_HTTP` | allow a plain `http` Sonarr on another machine, which sends the key where anyone on the way can read it |
+| `--allow-http-for` | `SONARR_ALLOW_HTTP_FOR` | allow plain `http` only for these servers, each a url or `host:port` |
+| `--enable-write` | `SONARR_ENABLE_WRITE` | load the tools that change something |
+| `--enable-delete` | `SONARR_ENABLE_DELETE` | load the tools that delete too; needs `--enable-write` |
+| `--ask` | `SONARR_ASK` | ask the person at the client before each change or delete; needs `--enable-write` |
+| `--toolsets` | `SONARR_TOOLSETS` | which groups of tools to load; `all` for every one |
+| `--allow-tools`, `--deny-tools` | `SONARR_ALLOW_TOOLS`, `SONARR_DENY_TOOLS` | add or take away tools by name |
+| `--listen` | `SONARR_LISTEN` | serve over HTTP on this address, in place of stdio |
+| `--auth-token` | `SONARR_AUTH_TOKEN` | the token an HTTP client must send |
+| `--allow-no-auth` | `SONARR_ALLOW_NO_AUTH` | serve HTTP with no token, open to anyone who can reach it |
+| `--config` | `SONARR_CONFIG` | the settings file to read, in place of `~/.sonarr-mcp` |
+| `--log` | `SONARR_LOG` | how much to log: `info`, `debug` or `trace`; warnings and errors alone unless given |
 
-`SONARR_URL` and `SONARR_API_KEY` work too, since other Sonarr tools use those names.
+[Configuration](docs/configuration.md) covers the settings file, logging, HTTP and Docker.
 
-A config file goes in `~/.sonarr-mcp`, or in `./.sonarr-mcp` for one project. Its names are the flags in capitals, with `_` for `-` and without `SONARR_` in front, such as `ALLOW_TOOLS`. A name it does not take stops the program, saying what to write instead:
+## Use it from Go
 
-```env
-SERVER=http://nas:8989
-TOKEN=0123456789abcdef...
-TOOLSETS=curation
-```
-
-## Usage
-
-Check the connection:
-
-```bash
-sonarr-mcp info
-```
-
-**In a project's `.mcp.json`:**
-
-```json
-{
-  "mcpServers": {
-    "sonarr": {
-      "command": "sonarr-mcp",
-      "args": ["serve"],
-      "env": {
-        "SONARR_SERVER": "http://nas:8989",
-        "SONARR_TOKEN": "...",
-        "SONARR_TOOLSETS": "curation"
-      }
-    }
-  }
+```go
+c, err := sonarr.New("https://nas:8989", os.Getenv("SONARR_TOKEN"))
+if err != nil {
+	return err
 }
+
+missing, err := c.GetWantedMissingComplete(ctx, sonarr.GetWantedMissingOptions{Monitored: new(true)})
 ```
 
-**Over HTTP.** `sonarr-mcp serve --listen :8080` serves at `/mcp`, so one server can be shared between machines. It will not start without `SONARR_AUTH_TOKEN`, which clients send as a bearer token:
+[The Go client](docs/sdk.md) says what it does and how it is made.
 
-```bash
-claude mcp add --transport http sonarr http://nas:8080/mcp --header "Authorization: Bearer $SONARR_AUTH_TOKEN"
-```
+## How this is built
 
-**In Docker.** Each release publishes an image to `ghcr.io/katbyte/sonarr-mcp`, and `docker-compose.yml` runs it as an HTTP server. Set `SONARR_SERVER` and `TZ` in that file, then:
-
-```bash
-cp .env.example .env      # fill in SONARR_TOKEN and SONARR_AUTH_TOKEN
-docker compose up -d
-```
-
-## Tools
-
-Only `core` loads by default. Every tool the assistant is given takes room it could use to think, so load the groups a session needs.
-
-| toolset | what it is for | tools | ~tokens |
-|---|---|---|---|
-| `core` | Find and read series, episodes and the queue. | 6 | 1,000 |
-| `library` | Add shows and root folders. | 11 | 1,800 |
-| `curation` | Every audit, and what fixes their findings. | 54 | 9,500 |
-| `admin` | Health, logs, backups and restarts. | 26 | 3,500 |
-| `settings` | Set Sonarr up: indexers, download clients, profiles, rules. | 54 | 10,400 |
-| `all` | Everything. | 127 | 22,100 |
-
-Counts include `core`, which always loads. The 15 tools that delete are extra, and load only with `--enable-delete`.
-
-The guard rails:
-
-- **Read-only.** `--read-only` loads the 69 tools that change nothing. The rest are not there to be called.
-- **Deletes.** Without `confirm`, a delete tool changes nothing and answers what it would delete.
-- **Risky changes.** A restart, a shutdown, restoring a backup and changing the host's settings wait for `confirm` too.
-- **Credentials.** They can be set, and are never shown.
-- **Text from outside.** Release names, plots and download client messages are cleaned of hidden characters and cut short.
+- **Every tool has a live test.** Each must answer against a real Sonarr 4.0.20 in Docker, where searches really grab and downloads really import. CI fails otherwise.
+- **The Go client covers the whole API.** The live suite calls each of its 239 operations, or says why not, and fails otherwise.
+- **Every kind of finding is tested.** The live suite must see each problem an audit can report.
+- **CI also runs** the unit tests, golangci-lint, govulncheck, CodeQL, a Trivy scan of the built binary and a check of the vendored dependencies.
+- **Everything else is linted too:** the workflows (actionlint, zizmor, yamllint), shell scripts, markdown, links and spelling.
 
 ## More
 
-- [docs/audits.md](docs/audits.md): what each audit looks for, and every kind of problem it reports.
-- [docs/tools.md](docs/tools.md): every tool, and the rules they all follow.
-- [docs/toolsets.md](docs/toolsets.md): choosing which tools load, down to single tools.
-- [docs/curation.md](docs/curation.md): a typical session, one audit at a time.
-- [docs/sdk.md](docs/sdk.md): using the Go client on its own, and how it is made.
-- [docs/development.md](docs/development.md): building, the tests and the live suites.
-- [docs/ROADMAP.md](docs/ROADMAP.md): what is done and what is next.
-- [CONTRIBUTING.md](CONTRIBUTING.md): checking a change, and how releases go out.
+- [Audits](docs/audits.md), [Curation](docs/curation.md), [Tools](docs/tools.md), [Toolsets](docs/toolsets.md), [Configuration](docs/configuration.md), [The Go client](docs/sdk.md), [Development](docs/development.md), [Roadmap](docs/ROADMAP.md)
+- [What Sonarr does that its description does not say](api-defs/README.md)
+- [Contributing](CONTRIBUTING.md) and [the changelog](CHANGELOG.md)

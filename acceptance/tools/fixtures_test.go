@@ -1,7 +1,6 @@
 //go:build acceptance
 
-// The fixtures: the library .scripts/testenv.sh lays out, what Sonarr should
-// make of it once imported, the releases the fake indexer offers, and the
+// The fixtures: the library .scripts/testenv.sh lays out, what Sonarr should make of it once imported, the releases the fake indexer offers, and the
 // seeding that brings it all into Sonarr through the tools.
 package tools_test
 
@@ -22,8 +21,7 @@ import (
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 )
 
-// seriesFixture is a series in the library and what Sonarr should hold for
-// it once seeded.
+// seriesFixture is a series in the library and what Sonarr should hold for it once seeded.
 type seriesFixture struct {
 	Title  string
 	Year   int
@@ -34,8 +32,7 @@ type seriesFixture struct {
 	Files int
 }
 
-// The series, as testenv.sh lays them out (see the table there for what each
-// file is for).
+// The series, as testenv.sh lays them out (see the table there for what each file is for).
 var (
 	firefly      = seriesFixture{Title: "Firefly", Year: 2002, TvdbID: 78874, Folder: "Firefly", Files: 6}
 	chernobyl    = seriesFixture{Title: "Chernobyl", Year: 2019, TvdbID: 360893, Folder: "Chernobyl (2019)", Files: 5}
@@ -44,13 +41,12 @@ var (
 	breakingBad  = seriesFixture{Title: "Breaking Bad", Year: 2008, TvdbID: 81189}
 	theExpanse   = seriesFixture{Title: "The Expanse", Year: 2015, TvdbID: 280619, Folder: "The Expanse", Files: 2}
 	importedSeed = []seriesFixture{firefly, chernobyl, cowboyBebop, severance}
-	// bandOfBrothers is added and deleted again by TestSeriesAddEditDelete:
-	// a miniseries nothing else uses.
+	// bandOfBrothers is added and deleted again by TestSeriesAddEditDelete: a miniseries nothing else uses.
 	bandOfBrothers = seriesFixture{Title: "Band of Brothers", Year: 2001, TvdbID: 74205}
 )
 
-// everySeries is every series the suite adds, which is all the providers'
-// lists of every show they know need to keep when recorded (internal/cassettes).
+// everySeries is every series the suite adds, which is all the providers' lists of every show they know need to keep when recorded
+// (internal/cassettes).
 var everySeries = []seriesFixture{firefly, chernobyl, cowboyBebop, severance, breakingBad, theExpanse, bandOfBrothers}
 
 // tvdbIDs are the series' TheTVDB ids.
@@ -72,8 +68,7 @@ const unusedTag = "4k"
 // scopingTag is the tag TestAuditProfiles puts on an indexer and no series.
 const scopingTag = "test-scope"
 
-// release builds a catalogue entry for one episode (episode 0 for a season
-// pack).
+// release builds a catalogue entry for one episode (episode 0 for a season pack).
 func release(title string, tvdb, season, episode int, sizeGB float64, category int) newznab.Release {
 	return newznab.Release{
 		Title: title, TVDBID: tvdb, Season: season, Episode: episode, Size: int64(sizeGB * (1 << 30)),
@@ -81,8 +76,7 @@ func release(title string, tvdb, season, episode int, sizeGB float64, category i
 	}
 }
 
-// catalogue is what the fake indexer offers: releases for the episodes the
-// library is missing, at the qualities the profile wants and some it does
+// catalogue is what the fake indexer offers: releases for the episodes the library is missing, at the qualities the profile wants and some it does
 // not, so a search has something to grab and something to reject.
 func catalogue() []newznab.Release {
 	bb := breakingBad.TvdbID
@@ -103,11 +97,9 @@ func catalogue() []newznab.Release {
 	}
 }
 
-// fakeVideo writes a video of black frames and a silent audio track (Sonarr
-// will not import a file without one): minutes long, at frame size (e.g.
-// 1920x1080) - the real resolution, since Sonarr reads the quality's
-// resolution from the video rather than the name. testenv.sh's video() makes
-// the library's files the same way.
+// fakeVideo writes a video of black frames and a silent audio track (Sonarr will not import a file without one): minutes long, at frame size (e.g.
+// 1920x1080) - the real resolution, since Sonarr reads the quality's resolution from the video rather than the name. testenv.sh's video() makes the
+// library's files the same way.
 func fakeVideo(path string, minutes int, frame string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o777); err != nil { //nolint:gosec // the container reads it as another user
 		return err
@@ -135,12 +127,10 @@ func providerFields(fields []sonarr.Field, values map[string]any) []sonarr.Field
 	return out
 }
 
-// seed builds the library through the tools. It is idempotent: a Sonarr
-// that already holds the series is left alone, so a suite can run again
-// against a container that is still up.
+// seed builds the library through the tools. It is idempotent: a Sonarr that already holds the series is left alone, so a suite can run again against
+// a container that is still up.
 func seed() error {
-	// the fakes are new every run, so the providers pointing at them are too:
-	// a failure Sonarr recorded against the last run's fakes would otherwise
+	// the fakes are new every run, so the providers pointing at them are too: a failure Sonarr recorded against the last run's fakes would otherwise
 	// still be backing it off them
 	if err := seedDownloads(); err != nil {
 		return err
@@ -194,9 +184,8 @@ func seed() error {
 		return err
 	}
 
-	// renaming on, now the files are in: Sonarr renames only what it
-	// imports from here, so the files already there keep their names and
-	// the rename preview has them to list
+	// renaming on, now the files are in: Sonarr renames only what it imports from here, so the files already there keep their names and the rename
+	// preview has them to list
 	return setRenaming(true)
 }
 
@@ -216,8 +205,7 @@ func setRenaming(on bool) error {
 	return err
 }
 
-// seedDownloads points Sonarr at the fake indexer and download client, and
-// turns off the automatic re-search after a failure, so a failure a test
+// seedDownloads points Sonarr at the fake indexer and download client, and turns off the automatic re-search after a failure, so a failure a test
 // causes stays one failure rather than a fresh grab of the next release.
 func seedDownloads() error {
 	cfg, err := api.GetConfigDownloadClient(ctx)
@@ -246,9 +234,8 @@ func seedDownloads() error {
 		return errors.New("sonarr has no Newznab indexer schema")
 	}
 	idx := schemas.Answer[i]
-	// RSS off: Sonarr's scheduled RSS sync would otherwise grab releases for
-	// every missing episode the catalogue covers, whenever it happened to
-	// run, and the queue would never hold only what a test put there
+	// RSS off: Sonarr's scheduled RSS sync would otherwise grab releases for every missing episode the catalogue covers, whenever it happened to run,
+	// and the queue would never hold only what a test put there
 	idx.Name, idx.EnableRss, idx.EnableAutomaticSearch, idx.EnableInteractiveSearch = fakeIndexerName, new(false), new(true), new(true)
 	idx.Fields = providerFields(idx.Fields, map[string]any{
 		"baseUrl": indexer.URL(), "apiPath": "/api", "apiKey": testenv.FakeKey, "categories": []int{5030, 5040, 5045},
@@ -277,16 +264,14 @@ func seedDownloads() error {
 	return nil
 }
 
-// The names of the providers the suite adds, so a run can find the last
-// run's.
+// The names of the providers the suite adds, so a run can find the last run's.
 const (
 	fakeIndexerName   = "Fake Indexer"
 	brokenIndexerName = "Broken Indexer"
 	fakeClientName    = "Fake SABnzbd"
 )
 
-// removeFakeProviders deletes the indexers and download clients an earlier
-// run added.
+// removeFakeProviders deletes the indexers and download clients an earlier run added.
 func removeFakeProviders() error {
 	indexers, err := api.GetIndexer(ctx)
 	if err != nil {
@@ -314,8 +299,7 @@ func removeFakeProviders() error {
 	return nil
 }
 
-// waitForFiles waits for Sonarr to finish importing a series' folder: the
-// refresh that follows an import reads TheTVDB, then the scan imports the
+// waitForFiles waits for Sonarr to finish importing a series' folder: the refresh that follows an import reads TheTVDB, then the scan imports the
 // files.
 func waitForFiles(title string, want int) error {
 	var last string
@@ -335,11 +319,8 @@ func waitForFiles(title string, want int) error {
 	return fmt.Errorf("%s never reached %d files (%s)", title, want, last)
 }
 
-// waitIdle waits for Sonarr to finish every command it has queued or
-// running. A series just added is refreshed and scanned, and then saved
-// whole once more as the add finishes; a series_edit that lands before that
-// save is quietly overwritten by it, so the seed edits only once Sonarr is
-// done.
+// waitIdle waits for Sonarr to finish every command it has queued or running. A series just added is refreshed and scanned, and then saved whole once
+// more as the add finishes; a series_edit that lands before that save is quietly overwritten by it, so the seed edits only once Sonarr is done.
 func waitIdle() error {
 	var busy []string
 	for range 120 {

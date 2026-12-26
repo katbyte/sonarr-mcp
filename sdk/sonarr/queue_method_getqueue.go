@@ -187,9 +187,16 @@ func (c Client) GetQueueComplete(ctx context.Context, options ...GetQueueOptions
 			return result, nil
 		}
 		result.Items = append(result.Items, page.Answer.Records...)
-		// a short page is the last; so is the page that reaches the total, when
-		// the server reports one
-		if len(page.Answer.Records) < limit || page.Answer.TotalRecords > 0 && number*limit >= page.Answer.TotalRecords {
+		// a short page is the last, unless it is the list's first and short of the total: the server then answers fewer a page
+		// than asked for, and the rest are asked for by that length
+		if len(page.Answer.Records) < limit {
+			if number != 1 || page.Answer.TotalRecords <= len(page.Answer.Records) {
+				return result, nil
+			}
+			limit = len(page.Answer.Records)
+		}
+		// so is the page that reaches the total, when the server reports one
+		if page.Answer.TotalRecords > 0 && number*limit >= page.Answer.TotalRecords {
 			return result, nil
 		}
 		number++
@@ -245,9 +252,16 @@ func (c Client) GetQueueEach(ctx context.Context, options ...GetQueueOptions) it
 					return
 				}
 			}
-			// a short page is the last; so is the page that reaches the total, when
-			// the server reports one
-			if len(page.Answer.Records) < limit || page.Answer.TotalRecords > 0 && number*limit >= page.Answer.TotalRecords {
+			// a short page is the last, unless it is the list's first and short of the total: the server then answers fewer a page
+			// than asked for, and the rest are asked for by that length
+			if len(page.Answer.Records) < limit {
+				if number != 1 || page.Answer.TotalRecords <= len(page.Answer.Records) {
+					return
+				}
+				limit = len(page.Answer.Records)
+			}
+			// so is the page that reaches the total, when the server reports one
+			if page.Answer.TotalRecords > 0 && number*limit >= page.Answer.TotalRecords {
 				return
 			}
 			number++

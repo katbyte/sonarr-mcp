@@ -97,9 +97,8 @@ type Case struct {
 	// call that depends on something outside the server (a catalogue it
 	// fetches from the internet).
 	Sometimes bool
-	// Empty says why the operation answers with nothing on the fixtures (an
-	// empty list, an object of zero values, a file of no bytes, an event
-	// stream that sends no event while the sweep waits), which the sweep
+	// Empty says why the operation answers with nothing on the fixtures (an empty list, a paged list with no rows whatever else its page
+	// says, an object of zero values, a file of no bytes, an event stream that sends no event while the sweep waits), which the sweep
 	// otherwise fails.
 	Empty string
 	// MayBeEmpty says why the answer has something on one server image and
@@ -631,7 +630,7 @@ func (s Sweep) callOperation(op *definitions.Operation, args []reflect.Value, co
 		a.undecoded = a.refusal == "" && c.raw != nil
 		if a.undecoded {
 			a.misfits = misfitsIn(c.raw, results[0].FieldByName("Answer"))
-			s.note(op, c.raw)
+			s.note(op, "", c.raw)
 		}
 
 		return a, err
@@ -639,9 +638,9 @@ func (s Sweep) callOperation(op *definitions.Operation, args []reflect.Value, co
 	if op.Response == nil || c.raw == nil {
 		return a, nil
 	}
-	s.note(op, c.raw)
+	s.note(op, "", c.raw)
 
-	return judgeJSON(c.raw, results[0].FieldByName("Answer"), cov), nil
+	return pageEmpty(op, results[0].FieldByName("Answer"), judgeJSON(c.raw, results[0].FieldByName("Answer"), cov)), nil
 }
 
 // callMethod is a call's method on a copy of its client whose connection is wrapped in the capture, so the sweep reads the
@@ -788,6 +787,8 @@ type answer struct {
 	// stream is set for an event stream, read only as far as its first event
 	empty  bool
 	stream bool
+	// noRows is a paged list that answered no results, whatever else it carried
+	noRows bool
 	// refusal is the error name a call was refused with, "" for one that was not
 	refusal string
 	// dropped are the places in the answer whose content the model lost
@@ -955,8 +956,9 @@ func (s Sweep) call(ctx context.Context, hangUp context.CancelFunc, op *definiti
 		a.undecoded = a.status == 0 && resp != nil
 		if a.undecoded && resp.Body != nil {
 			body, _ := io.ReadAll(io.LimitReader(resp.Body, maxJSON))
+			body = s.inside(body)
 			a.misfits = misfitsIn(body, results[0].FieldByName("Answer"))
-			s.note(op, body)
+			s.note(op, resp.Header.Get("Content-Type"), body)
 		}
 
 		return a, err
@@ -987,19 +989,49 @@ func (s Sweep) call(ctx context.Context, hangUp context.CancelFunc, op *definiti
 
 		return a, nil
 	}
-	s.note(op, body)
+	body = s.inside(body)
+	s.note(op, resp.Header.Get("Content-Type"), body)
 
-	return judgeJSON(body, results[0].FieldByName("Answer"), cov), nil
+	return pageEmpty(op, results[0].FieldByName("Answer"), judgeJSON(body, results[0].FieldByName("Answer"), cov)), nil
 }
 
-// note notes the shape of an answer as it came, for a sweep given Notes. A query asked for one record or a count is not noted: its method
-// answers a list when asked plainly, and the two would merge into neither.
-func (s Sweep) note(op *definitions.Operation, answer []byte) {
+// inside is the part of an answer its model is read from, as the generated client's base client reads it: inside the member a service wraps
+// its answers in, or all of it. An answer missing that member, or a client with no base client of pandorest's, is judged whole.
+func (s Sweep) inside(body []byte) []byte {
+	generated := reflect.Indirect(reflect.ValueOf(s.Client))
+	if generated.Kind() != reflect.Struct {
+		return body
+	}
+	field := generated.FieldByName("Client")
+	if !field.IsValid() {
+		return body
+	}
+	base, ok := reflect.TypeAssert[*client.Client](field)
+	if !ok || base == nil {
+		return body
+	}
+
+	if in := base.Inside(body); in != nil {
+		return in
+	}
+
+	return body
+}
+
+// note notes the shape of an answer as it came, for a sweep given Notes; sent is the kind of content the server called it, "" where it
+// did not say. A query asked for one record or a count is not noted: its method answers a list when asked plainly, and the two would
+// merge into neither.
+func (s Sweep) note(op *definitions.Operation, sent string, answer []byte) {
 	switch {
 	case s.Notes == nil || op.Call != nil && op.Call.Form != "":
 		return
 	case op.Response != nil && op.Response.ContentType != "" && !openapi.JSONMedia(op.Response.ContentType):
 		// text the document says is text, a path or "pong", which has no shape to note
+		s.Notes.NoteFile(answerPlace(op))
+
+		return
+	case isFile(sent):
+		// a download the document did not say was one: what is in the file is no shape of the server's, even where it reads as JSON
 		s.Notes.NoteFile(answerPlace(op))
 
 		return
@@ -1015,6 +1047,14 @@ func answerPlace(op *definitions.Operation) string {
 	}
 
 	return op.Method + " " + op.Path
+}
+
+// isFile reports whether a server called what it sent something other than JSON or text. Text is not counted, since some servers send
+// their JSON as text.
+func isFile(contentType string) bool {
+	mediaType, _, err := mime.ParseMediaType(contentType)
+
+	return err == nil && !openapi.JSONMedia(mediaType) && !strings.HasPrefix(mediaType, "text/")
 }
 
 func isEventStream(contentType string) bool {
@@ -1074,6 +1114,9 @@ func readEvent(r io.Reader) error {
 // carries something, unless its case says why not, and that the model kept
 // what it carries.
 func (s Sweep) check(out *Outcome, op *definitions.Operation, c Case, a answer) {
+	// a list with no rows is empty to a case that expects it so; with no such case it is judged by all it answers, as it always was
+	a.empty = a.empty || a.noRows && (c.Empty != "" || c.MayBeEmpty != "")
+
 	switch {
 	case c.MayBeEmpty != "":
 		out.empty = a.empty
@@ -1127,6 +1170,26 @@ func judgeJSON(body []byte, model reflect.Value, cov *coverage) answer {
 	seen := map[string]string{}
 	undeclared(model.Type(), sent, "", seen)
 	a.undeclared, a.undeclaredAt = slices.Sorted(maps.Keys(seen)), seen
+
+	return a
+}
+
+// pageEmpty marks a paged list's answer that has no results, whatever else it carries: a server may send back the page it was asked for
+// beside an empty list (UniFi answers its limit of 200), and a case that says the list is empty is then right.
+func pageEmpty(op *definitions.Operation, model reflect.Value, a answer) answer {
+	if op.Pageable == nil || op.Pageable.ItemsField == "" || !model.IsValid() {
+		return a
+	}
+	for model.Kind() == reflect.Pointer && !model.IsNil() {
+		model = model.Elem()
+	}
+	if model.Kind() != reflect.Struct {
+		return a
+	}
+
+	if items := model.FieldByName(op.Pageable.ItemsField); items.IsValid() && items.Kind() == reflect.Slice && items.Len() == 0 {
+		a.noRows = true
+	}
 
 	return a
 }

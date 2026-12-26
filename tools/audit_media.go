@@ -12,12 +12,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// The audits that read each file's own streams - what Sonarr's media info
-// says about the video, rather than what its name says.
+// The audits that read each file's own streams - what Sonarr's media info says about the video, rather than what its name says.
 
-// resolutionClass is the quality resolution a video's frame size belongs to.
-// The width decides as much as the height, because a film framed at 2.39:1 is
-// 1920x800 and still 1080p.
+// resolutionClass is the quality resolution a video's frame size belongs to. The width decides as much as the height, because a film framed at 2.39:1
+// is 1920x800 and still 1080p.
 func resolutionClass(frame string) int {
 	w, h, ok := strings.Cut(strings.ToLower(frame), "x")
 	if !ok {
@@ -40,8 +38,7 @@ func resolutionClass(frame string) int {
 	}
 }
 
-// sdClass folds the standard definition resolutions together: Sonarr's 576p
-// and 480p qualities are both what a DVD or SDTV rip is.
+// sdClass folds the standard definition resolutions together: Sonarr's 576p and 480p qualities are both what a DVD or SDTV rip is.
 func sdClass(res int) int {
 	if res > 0 && res < 720 {
 		return 480
@@ -50,8 +47,7 @@ func sdClass(res int) int {
 	return res
 }
 
-// auditQualityMismatch compares the quality each file is recorded as with
-// the resolution of its video.
+// auditQualityMismatch compares the quality each file is recorded as with the resolution of its video.
 func (*registry) auditQualityMismatch(ctx context.Context, s *snapshot, limit int) (auditOut, error) {
 	if err := s.warm(ctx, reads{files: true, episodes: true, of: hasFiles}); err != nil {
 		return auditOut{}, err
@@ -80,15 +76,15 @@ func (*registry) auditQualityMismatch(ctx context.Context, s *snapshot, limit in
 				continue
 			}
 			found := finding{
-				Series: series.Title, SeriesID: series.Id, Subject: episodeLabel(f.SeasonNumber, numbers[f.Id]...) + " " + path.Base(f.Path),
+				Series: series.Title, SeriesID: series.Id, Subject: episodeLabel(f.SeasonNumber, numbers[f.ID]...) + " " + path.Base(f.Path),
 				Detail: fmt.Sprintf("recorded as %s, the video is %s (%dp)", qualityName(f.Quality), f.MediaInfo.Resolution, actual),
 			}
 			if actual < claimed {
 				found.Problem = problemLabelledBetter
-				found.Fix = fmt.Sprintf("file_edit file %d to its real quality, so Sonarr upgrades it", f.Id)
+				found.Fix = fmt.Sprintf("file_edit file %d to its real quality, so Sonarr upgrades it", f.ID)
 			} else {
 				found.Problem = problemLabelledWorse
-				found.Fix = fmt.Sprintf("file_edit file %d to its real quality, so Sonarr stops trying to upgrade it", f.Id)
+				found.Fix = fmt.Sprintf("file_edit file %d to its real quality, so Sonarr stops trying to upgrade it", f.ID)
 			}
 			out.report(limit, found)
 		}
@@ -126,20 +122,20 @@ func (*registry) auditRuntime(ctx context.Context, s *snapshot, limit, tolerance
 		if err != nil {
 			return auditOut{}, err
 		}
-		byFile := map[sonarr.EpisodeFileID][]*sonarr.EpisodeResource{}
+		byFile := map[sonarr.EpisodeFileID][]*auditEpisode{}
 		for j := range eps {
-			if eps[j].EpisodeFileId > 0 {
-				byFile[eps[j].EpisodeFileId] = append(byFile[eps[j].EpisodeFileId], &eps[j])
+			if eps[j].EpisodeFileID > 0 {
+				byFile[eps[j].EpisodeFileID] = append(byFile[eps[j].EpisodeFileID], &eps[j])
 			}
 		}
 		for _, f := range files {
 			// the specials have no typical length to hold them to
-			if f.SeasonNumber == 0 || f.MediaInfo == nil || len(byFile[f.Id]) == 0 {
+			if f.SeasonNumber == 0 || f.MediaInfo == nil || len(byFile[f.ID]) == 0 {
 				continue
 			}
 			expected := 0
 			var numbers []int
-			for _, e := range byFile[f.Id] {
+			for _, e := range byFile[f.ID] {
 				runtime := e.Runtime
 				if runtime <= 0 {
 					runtime = series.Runtime
@@ -156,7 +152,7 @@ func (*registry) auditRuntime(ctx context.Context, s *snapshot, limit, tolerance
 				out.report(limit, finding{
 					Series: series.Title, SeriesID: series.Id, Subject: subject, Problem: problemNoRuntime,
 					Detail: "Sonarr could not read a running time from the file: it may be damaged or not a video",
-					Fix:    fmt.Sprintf("episode_search to replace it (with file %d deleted first)", f.Id),
+					Fix:    fmt.Sprintf("episode_search to replace it (with file %d deleted first)", f.ID),
 				})
 				continue
 			}
@@ -188,8 +184,7 @@ func (*registry) auditRuntime(ctx context.Context, s *snapshot, limit, tolerance
 	return out, nil
 }
 
-// languageCodes are the ISO 639-2 codes audio tracks are tagged with, for the
-// languages a TV library is likeliest to hold, by Sonarr's name for each.
+// languageCodes are the ISO 639-2 codes audio tracks are tagged with, for the languages a TV library is likeliest to hold, by Sonarr's name for each.
 var languageCodes = map[string][]string{
 	"english": {"eng", "en"}, "japanese": {"jpn", "ja"}, "german": {"ger", "deu", "de"}, "french": {"fre", "fra", "fr"},
 	"spanish": {"spa", "es"}, "italian": {"ita", "it"}, "portuguese": {"por", "pt"}, "dutch": {"dut", "nld", "nl"},
@@ -200,8 +195,7 @@ var languageCodes = map[string][]string{
 	"vietnamese": {"vie", "vi"}, "ukrainian": {"ukr", "uk"}, "romanian": {"rum", "ron", "ro"}, "icelandic": {"ice", "isl", "is"},
 }
 
-// hasAudioIn reports whether a media info's audio track list ("eng/jpn")
-// includes a language, and whether the list names any language at all.
+// hasAudioIn reports whether a media info's audio track list ("eng/jpn") includes a language, and whether the list names any language at all.
 func hasAudioIn(audio, language string) (has, tagged bool) {
 	codes := languageCodes[strings.ToLower(language)]
 	for tag := range strings.SplitSeq(strings.ToLower(audio), "/") {
@@ -223,8 +217,7 @@ func hasAudioIn(audio, language string) (has, tagged bool) {
 	return has, tagged
 }
 
-// auditLanguage checks each file is in the language the series is watched
-// in: its original language, unless another is named.
+// auditLanguage checks each file is in the language the series is watched in: its original language, unless another is named.
 func (*registry) auditLanguage(ctx context.Context, s *snapshot, limit int, language string) (auditOut, error) {
 	if err := s.warm(ctx, reads{files: true, episodes: true, of: hasFiles}); err != nil {
 		return auditOut{}, err
@@ -268,7 +261,7 @@ func (*registry) auditLanguage(ctx context.Context, s *snapshot, limit int, lang
 				audio = f.MediaInfo.AudioLanguages
 			}
 			hasAudio, tagged := hasAudioIn(audio, want)
-			subject := episodeLabel(f.SeasonNumber, numbers[f.Id]...) + " " + path.Base(f.Path)
+			subject := episodeLabel(f.SeasonNumber, numbers[f.ID]...) + " " + path.Base(f.Path)
 			switch {
 			case tagged && !hasAudio:
 				out.report(limit, finding{
@@ -280,13 +273,13 @@ func (*registry) auditLanguage(ctx context.Context, s *snapshot, limit int, lang
 				out.report(limit, finding{
 					Series: series.Title, SeriesID: series.Id, Subject: subject, Problem: problemRecordedOtherLanguage,
 					Detail: fmt.Sprintf("recorded as %s, not %s, and its audio tracks are not tagged", strings.Join(langs, ", "), want),
-					Fix:    fmt.Sprintf("file_edit file %d if the recording is wrong; otherwise release_search for a %s release", f.Id, want),
+					Fix:    fmt.Sprintf("file_edit file %d if the recording is wrong; otherwise release_search for a %s release", f.ID, want),
 				})
 			case unknown && !hasAudio:
 				out.report(limit, finding{
 					Series: series.Title, SeriesID: series.Id, Subject: subject, Problem: problemLanguageUnknown,
 					Detail: "Sonarr could not tell the file's language from its name, and its audio tracks are not tagged",
-					Fix:    fmt.Sprintf("file_edit file %d to record its language", f.Id),
+					Fix:    fmt.Sprintf("file_edit file %d to record its language", f.ID),
 				})
 			}
 		}
@@ -295,8 +288,7 @@ func (*registry) auditLanguage(ctx context.Context, s *snapshot, limit int, lang
 	return out, nil
 }
 
-// mediaAuditSpecs are the audits with an input of their own, run by
-// audit_all with their defaults.
+// mediaAuditSpecs are the audits with an input of their own, run by audit_all with their defaults.
 func (r *registry) mediaAuditSpecs() []auditSpec {
 	return []auditSpec{
 		{name: "audit_runtime", run: func(ctx context.Context, s *snapshot, limit int) (auditOut, error) {

@@ -14,8 +14,7 @@ import (
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 )
 
-// newznab is the blank indexer Sonarr answers for the kind, as its schema
-// does: everything off, what the kind supports said, its settings unset and
+// newznab is the blank indexer Sonarr answers for the kind, as its schema does: everything off, what the kind supports said, its settings unset and
 // the API key marked as the credential it is.
 func newznab() map[string]any {
 	return map[string]any{
@@ -29,9 +28,7 @@ func newznab() map[string]any {
 	}
 }
 
-// keeper answers a POST or a PUT with what it was sent, an id added, as
-// Sonarr answers a record saved: created for the one, accepted for the
-// other.
+// keeper answers a POST or a PUT with what it was sent, an id added, as Sonarr answers a record saved: created for the one, accepted for the other.
 func keeper(t *testing.T, id int) http.HandlerFunc {
 	t.Helper()
 
@@ -49,10 +46,8 @@ func keeper(t *testing.T, id int) http.HandlerFunc {
 	}
 }
 
-// A provider is added from the blank of its kind: its name and properties
-// set, its own settings by name, its tags by label and made when new. What
-// is answered leaves its credential out, and what the kind does not have is
-// refused with what it has.
+// A provider is added from the blank of its kind: its name and properties set, its own settings by name, its tags by label and made when new. What is
+// answered leaves its credential out, and what the kind does not have is refused with what it has.
 func TestRecordAdd(t *testing.T) {
 	t.Parallel()
 
@@ -60,11 +55,10 @@ func TestRecordAdd(t *testing.T) {
 	f.answer(t, "GET /api/v3/indexer/schema", []any{newznab(), map[string]any{"implementation": "Torznab", "fields": []any{}}})
 	f.answer(t, "GET /api/v3/tag", []any{map[string]any{"id": 3, "label": "anime"}})
 	f.mux.HandleFunc("POST /api/v3/indexer", keeper(t, 9))
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	out := mustCall(t, cs, "indexer_add", map[string]any{
-		// a new indexer is used for everything its kind supports unless told
-		// otherwise, as Sonarr's own page adds one: the blank has it all off
+		// a new indexer is used for everything its kind supports unless told otherwise, as Sonarr's own page adds one: the blank has it all off
 		"kind": "newznab", "name": "Usenet One", "set": map[string]any{"priority": 10, "enable_rss": false, "tags": []any{"anime"}},
 		"settings": map[string]any{"baseUrl": "https://indexer.example", "apikey": "s3cret-key"},
 	})
@@ -127,9 +121,8 @@ func TestRecordAdd(t *testing.T) {
 	}
 }
 
-// A record is changed by what is given and nothing else: what changed is
-// said from and to, a credential only that it was set, and a call that
-// changes nothing sends nothing. A delete waits for confirm.
+// A record is changed by what is given and nothing else: what changed is said from and to, a credential only that it was set, and a call that changes
+// nothing sends nothing. A delete waits for confirm.
 func TestRecordEditAndDelete(t *testing.T) {
 	t.Parallel()
 
@@ -140,7 +133,7 @@ func TestRecordEditAndDelete(t *testing.T) {
 	f.answer(t, "GET /api/v3/tag", []any{})
 	f.mux.HandleFunc("PUT /api/v3/indexer/9", keeper(t, 9))
 	f.mux.HandleFunc("DELETE /api/v3/indexer/9", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	cs := session(t, f, Options{EnableDelete: true})
+	cs := session(t, f, Options{EnableWrite: true, EnableDelete: true})
 
 	out := mustCall(t, cs, "indexer_edit", map[string]any{"which": "usenet one", "set": map[string]any{"priority": 5}, "settings": map[string]any{"apiKey": "n3w-key", "baseUrl": "https://other.example"}, "force": true})
 	changed := strs(out["changed"])
@@ -176,8 +169,7 @@ func TestRecordEditAndDelete(t *testing.T) {
 	}
 }
 
-// A custom format's conditions are built from the blank of each one's kind,
-// its settings by name, and answered the same way.
+// A custom format's conditions are built from the blank of each one's kind, its settings by name, and answered the same way.
 func TestRecordConditions(t *testing.T) {
 	t.Parallel()
 
@@ -188,7 +180,7 @@ func TestRecordConditions(t *testing.T) {
 	})
 	f.answer(t, "GET /api/v3/tag", []any{})
 	f.mux.HandleFunc("POST /api/v3/customformat", keeper(t, 4))
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	out := mustCall(t, cs, "customformat_add", map[string]any{"name": "x265", "set": map[string]any{"specifications": []any{
 		map[string]any{"implementation": "releasetitlespecification", "name": "x265", "required": true, "settings": map[string]any{"value": `\bx265\b`}},
@@ -215,8 +207,7 @@ func TestRecordConditions(t *testing.T) {
 	}
 }
 
-// What an indexer, a download client or a notification is saved with is
-// under names of Sonarr's choosing, and some of it is a credential: the line
+// What an indexer, a download client or a notification is saved with is under names of Sonarr's choosing, and some of it is a credential: the line
 // written for a write names each setting and shows the value of none.
 func TestTheWriteLogShowsNoSetting(t *testing.T) {
 	t.Parallel()
@@ -257,21 +248,18 @@ func TestTheWriteLogShowsNoSetting(t *testing.T) {
 	}
 }
 
-// A section of the settings is changed by the names it is read under: what
-// it does not have is refused with what it has, a value of the wrong kind
-// before anything is sent, and what Sonarr took and did not keep is said.
-// The host's settings change nothing without confirm.
+// A section of the settings is changed by the names it is read under: what it does not have is refused with what it has, a value of the wrong kind
+// before anything is sent, and what Sonarr took and did not keep is said. The host's settings change nothing without confirm.
 func TestConfigEdit(t *testing.T) {
 	t.Parallel()
 
 	f := newFakeServer(t)
 	f.answer(t, "GET /api/v3/config/naming", map[string]any{"id": 1, "renameEpisodes": false, "replaceIllegalCharacters": true, "standardEpisodeFormat": "{Series Title} - S{season:00}E{episode:00}", "multiEpisodeStyle": 5})
 	f.mux.HandleFunc("PUT /api/v3/config/naming/1", keeper(t, 1))
-	// the host keeps its port and drops a username, as Sonarr does while
-	// nothing asks anyone to sign in
+	// the host keeps its port and drops a username, as Sonarr does while nothing asks anyone to sign in
 	f.answer(t, "GET /api/v3/config/host", map[string]any{"id": 1, "port": 8989, "urlBase": "", "username": "", "password": "", "apiKey": "abcdef", "instanceName": "Sonarr", "authenticationMethod": "none"})
 	f.mux.HandleFunc("PUT /api/v3/config/host/1", keeper(t, 1))
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	out := mustCall(t, cs, "config_edit", map[string]any{"section": "naming", "set": map[string]any{"rename_episodes": true, "multiEpisodeStyle": 5}})
 	if changed := strs(out["changed"]); !slices.Equal(changed, []string{"renameEpisodes: false -> true"}) {
@@ -317,9 +305,8 @@ func TestConfigEdit(t *testing.T) {
 	}
 }
 
-// A quality profile is changed by the names its settings are answered
-// under: the qualities it allows, where it stops upgrading, and what it
-// scores each custom format, with a name it does not have refused.
+// A quality profile is changed by the names its settings are answered under: the qualities it allows, where it stops upgrading, and what it scores
+// each custom format, with a name it does not have refused.
 func TestProfileChange(t *testing.T) {
 	t.Parallel()
 
@@ -376,8 +363,7 @@ func TestProfileChange(t *testing.T) {
 	}
 }
 
-// Sonarr tries a provider that is switched on as it is added whatever force
-// is, and never one that is switched off, so a forced add goes in switched
+// Sonarr tries a provider that is switched on as it is added whatever force is, and never one that is switched off, so a forced add goes in switched
 // off and is switched on by an edit, which force does carry.
 func TestRecordAddForced(t *testing.T) {
 	t.Parallel()
@@ -387,7 +373,7 @@ func TestRecordAddForced(t *testing.T) {
 	f.answer(t, "GET /api/v3/tag", []any{})
 	f.mux.HandleFunc("POST /api/v3/indexer", keeper(t, 9))
 	f.mux.HandleFunc("PUT /api/v3/indexer/9", keeper(t, 9))
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	out := mustCall(t, cs, "indexer_add", map[string]any{"kind": "newznab", "name": "Not There Yet", "set": map[string]any{"enableRss": false}, "settings": map[string]any{"baseUrl": "https://indexer.example"}, "force": true})
 
@@ -424,9 +410,8 @@ func TestRecordAddForced(t *testing.T) {
 	}
 }
 
-// Sonarr's test of every notification answers for none of them when one
-// throws rather than fails, so each that is sent for something is tried on
-// its own, and the one that threw is a row that failed.
+// Sonarr's test of every notification answers for none of them when one throws rather than fails, so each that is sent for something is tried on its
+// own, and the one that threw is a row that failed.
 func TestRecordTestAllWhenOneThrows(t *testing.T) {
 	t.Parallel()
 
@@ -451,7 +436,7 @@ func TestRecordTestAllWhenOneThrows(t *testing.T) {
 		}
 		writeJSON(t, w, map[string]any{})
 	})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	rows := rowsOf(mustCall(t, cs, "notification_test", nil)["results"])
 	if len(rows) != 2 || text(rows[0]["name"]) != "Dead Hook" || flag(rows[0]["ok"]) || !strings.Contains(fmt.Sprint(rows[0]["problems"]), "Connection refused") || text(rows[1]["name"]) != "Live Hook" || !flag(rows[1]["ok"]) {
@@ -462,8 +447,8 @@ func TestRecordTestAllWhenOneThrows(t *testing.T) {
 	}
 }
 
-// A setting's first choice is often worth 0, which the client's record of a choice leaves out: it is listed as 0, not as no value, or a caller
-// cannot tell what to send for it. Sonarr's Fail Downloads is one, with Executables as 0.
+// A setting's first choice is often worth 0, which the client's record of a choice leaves out: it is listed as 0, not as no value, or a caller cannot
+// tell what to send for it. Sonarr's Fail Downloads is one, with Executables as 0.
 func TestKindChoiceWorthZero(t *testing.T) {
 	t.Parallel()
 

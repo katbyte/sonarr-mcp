@@ -1,11 +1,8 @@
 //go:build acceptance
 
-// The harness: .scripts/testenv.sh creates the container and exports
-// SONARR_SERVER, SONARR_TOKEN and SONARR_TEST_*; this starts the provider
-// proxy and the fake indexer and download client, then the container
-// (lib/testenv), then drives Sonarr through the MCP tools rather than the
-// HTTP API, so building the fixtures is itself a test of rootfolder_add,
-// series_import, series_add and the rest.
+// The harness: .scripts/testenv.sh creates the container and exports SONARR_SERVER, SONARR_TOKEN and SONARR_TEST_*; this starts the provider proxy
+// and the fake indexer and download client, then the container (lib/testenv), then drives Sonarr through the MCP tools rather than the HTTP API, so
+// building the fixtures is itself a test of rootfolder_add, series_import, series_add and the rest.
 package tools_test
 
 import (
@@ -31,11 +28,9 @@ import (
 
 var (
 	ctx context.Context
-	// suite is the MCP session to the server under test, with every tool
-	// registered, and the record of what the tests asked of it
+	// suite is the MCP session to the server under test, with every tool registered, and the record of what the tests asked of it
 	suite = &acctest.Suite{NotReady: testenv.NotConfigured}
-	// api is the SDK straight onto the same Sonarr, for what the tools do not
-	// cover (custom formats, the indexer and client settings) and for
+	// api is the SDK straight onto the same Sonarr, for what the tools do not cover (custom formats, the indexer and client settings) and for
 	// checking what a tool did from the other side
 	api   *sonarr.Client
 	proxy *testenv.Proxy
@@ -45,15 +40,13 @@ var (
 	sab     *sabnzbd.Server
 )
 
-// fakePorts are the ports the fakes listen on when the environment names
-// none, as .scripts/testenv.sh defaults them.
+// fakePorts are the ports the fakes listen on when the environment names none, as .scripts/testenv.sh defaults them.
 var fakePorts = testenv.Ports{Indexer: 18381, SAB: 18382}
 
 // tvDir is the host side of the container's /tv.
 func tvDir() string { return testenv.DataDir("tv") }
 
-// runSuite starts the proxy, the fakes and the container, seeds the library,
-// runs the tests, and returns the exit code.
+// runSuite starts the proxy, the fakes and the container, seeds the library, runs the tests, and returns the exit code.
 func runSuite(m *testing.M) int {
 	if !testenv.Configured() {
 		return m.Run() // every test skips
@@ -65,12 +58,13 @@ func runSuite(m *testing.M) int {
 
 		return 1
 	}
+	// the built binary must never write the key or the HTTP token, whatever it is started to do
+	sonarrMCP.Secrets = []string{os.Getenv("SONARR_TOKEN"), httpToken}
 
 	code := m.Run()
 	stopAll()
 
-	// a replay miss means a test ran against a 502 rather than a recording,
-	// and a drift that a provider no longer answers in the shape Sonarr
+	// a replay miss means a test ran against a 502 rather than a recording, and a drift that a provider no longer answers in the shape Sonarr
 	// decodes; either fails the run even when the assertions survived it
 	if report := proxy.Report(); report != "" {
 		fmt.Fprint(os.Stderr, report)
@@ -92,8 +86,8 @@ func runSuite(m *testing.M) int {
 		code = 1
 	}
 
-	// every registered tool must have been seen to answer by something above.
-	// Only a whole run can say that, so a -run or -skip filter skips the check.
+	// every registered tool must have been seen to answer by something above. Only a whole run can say that, so a -run or -skip filter skips the
+	// check.
 	if acctest.WholeRun() {
 		report, err := suite.CoverageReport()
 		if err != nil {
@@ -105,8 +99,7 @@ func runSuite(m *testing.M) int {
 			code = 1
 		}
 
-		// and every kind of finding an audit can report must have been
-		// reported, so no branch of an audit goes untested
+		// and every kind of finding an audit can report must have been reported, so no branch of an audit goes untested
 		missing, stale := unreportedFindings()
 		if len(missing) > 0 {
 			fmt.Fprintf(os.Stderr, "\n%d kind(s) of finding are never reported by this suite:\n", len(missing))
@@ -128,8 +121,7 @@ func runSuite(m *testing.M) int {
 	return code
 }
 
-// startAround brings up what Sonarr reaches for as it starts and runs: the
-// record/replay proxy, then the fake indexer and download client, then the
+// startAround brings up what Sonarr reaches for as it starts and runs: the record/replay proxy, then the fake indexer and download client, then the
 // container itself, and seeds the library.
 func startAround() error {
 	var err error
@@ -153,8 +145,8 @@ func stopAll() {
 	}
 }
 
-// start starts the container once the proxy is listening, waits for Sonarr,
-// connects an MCP session with every tool registered, and seeds the library.
+// start starts the container once the proxy is listening, waits for Sonarr, connects an MCP session with every tool registered, and seeds the
+// library.
 func start() error {
 	if err := testenv.StartContainer(ctx, fakes); err != nil {
 		return err
@@ -173,7 +165,7 @@ func start() error {
 	}
 
 	srv := mcp.NewServer(&mcp.Implementation{Name: "sonarr-mcp", Version: "test"}, &mcp.ServerOptions{Capabilities: server.FixedTools(), SchemaCache: mcp.NewSchemaCache()})
-	if _, err := tools.RegisterAll(srv, api, tools.Options{EnableDelete: true}); err != nil {
+	if _, err := tools.RegisterAll(srv, api, tools.Options{EnableWrite: true, EnableDelete: true}); err != nil {
 		return err
 	}
 	connected, err := acctest.Connect(ctx, srv)
@@ -206,10 +198,8 @@ func waitForSonarr() error {
 	return fmt.Errorf("sonarr never answered: %w", last)
 }
 
-// invoke calls a tool and returns its structured result. Every tool call in
-// the suite comes through here: go-kt's suite counts it towards coverage, an
-// audit's answer is read for the kinds of finding it reported, and what a
-// read-only tool sent Sonarr is checked to change nothing.
+// invoke calls a tool and returns its structured result. Every tool call in the suite comes through here: go-kt's suite counts it towards coverage,
+// an audit's answer is read for the kinds of finding it reported, and what a read-only tool sent Sonarr is checked to change nothing.
 func invoke(name string, args map[string]any) (map[string]any, error) {
 	defer checkReadOnly(name, sentSoFar())
 
@@ -231,8 +221,7 @@ func skipUnlessReady(t *testing.T) {
 	}
 }
 
-// call invokes a tool, skipping the test when the container is not configured
-// and failing it when the tool errors.
+// call invokes a tool, skipping the test when the container is not configured and failing it when the tool errors.
 func call(t *testing.T, name string, args map[string]any) map[string]any {
 	t.Helper()
 
@@ -258,8 +247,7 @@ func callErr(t *testing.T, name string, args map[string]any) string {
 	return err.Error()
 }
 
-// eventually calls a tool until check is satisfied with its answer, for the
-// work Sonarr does in the background: a refresh, a scan, an import.
+// eventually calls a tool until check is satisfied with its answer, for the work Sonarr does in the background: a refresh, a scan, an import.
 func eventually(t *testing.T, name string, args map[string]any, what string, check func(map[string]any) bool) {
 	t.Helper()
 
@@ -283,8 +271,7 @@ func mergeArgs(base, more map[string]any) map[string]any {
 	return out
 }
 
-// findRow returns the first row whose field equals value, failing when none
-// does.
+// findRow returns the first row whose field equals value, failing when none does.
 func findRow(t *testing.T, list []map[string]any, field, value string) map[string]any {
 	t.Helper()
 
@@ -298,8 +285,7 @@ func findRow(t *testing.T, list []map[string]any, field, value string) map[strin
 	return nil
 }
 
-// findings are an audit's findings, those matching every filter given as
-// field/value pairs.
+// findings are an audit's findings, those matching every filter given as field/value pairs.
 func findings(t *testing.T, out map[string]any, filter ...string) []map[string]any {
 	t.Helper()
 

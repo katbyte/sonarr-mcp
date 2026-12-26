@@ -20,8 +20,7 @@ func TestIndexers(t *testing.T) {
 
 	fake := findRow(t, acctest.Rows(t, out["indexers"], "indexers"), "name", fakeIndexerName)
 	settings := acctest.Object(t, fake["settings"], "settings")
-	// RSS is off on the fake, so a scheduled RSS sync grabs nothing behind the
-	// suite's back
+	// RSS is off on the fake, so a scheduled RSS sync grabs nothing behind the suite's back
 	if acctest.Str(fake["implementation"]) != "Newznab" || acctest.Str(fake["protocol"]) != "usenet" || !acctest.IsBool(fake["rss"], false) || !acctest.BoolOf(fake["automatic_search"]) {
 		t.Errorf("the fake indexer = %v", fake)
 	}
@@ -41,8 +40,7 @@ func TestIndexers(t *testing.T) {
 		t.Errorf("an unknown indexer = %s", msg)
 	}
 
-	// an indexer that answers nothing but errors fails its test, and Sonarr's
-	// health, and the audit, say so
+	// an indexer that answers nothing but errors fails its test, and Sonarr's health, and the audit, say so
 	broken := addBrokenIndexer(t)
 	all := call(t, "indexer_test", nil)
 	results := acctest.Rows(t, all["results"], "results")
@@ -58,9 +56,8 @@ func TestIndexers(t *testing.T) {
 		t.Errorf("testing the broken one alone = %v", single)
 	}
 
-	// Sonarr says where it failed, the address it asked with the key it
-	// keeps for the indexer on it: the address is shown, and the key is not,
-	// in a test's problems and in a save Sonarr refuses for the same reason
+	// Sonarr says where it failed, the address it asked with the key it keeps for the indexer on it: the address is shown, and the key is not, in a
+	// test's problems and in a save Sonarr refuses for the same reason
 	refused := callErr(t, "indexer_edit", map[string]any{"which": brokenIndexerName, "set": map[string]any{"priority": 40}})
 	for what, said := range map[string]string{"every indexer tested": fmt.Sprint(all), "the broken one tested": fmt.Sprint(single), "the save refused": refused} {
 		if strings.Contains(said, testenv.FakeKey) || !strings.Contains(said, "apikey=REDACTED") || !strings.Contains(said, "/broken/api") {
@@ -68,8 +65,7 @@ func TestIndexers(t *testing.T) {
 		}
 	}
 
-	// an RSS sync fails against it, Sonarr backs off it, and its health
-	// check and the audit report the indexer unavailable
+	// an RSS sync fails against it, Sonarr backs off it, and its health check and the audit report the indexer unavailable
 	call(t, "task_run", map[string]any{"task": "RssSync"})
 	if !slices.ContainsFunc(broken.Requests(), func(r newznab.Request) bool { return r.Function == "tvsearch" || r.Function == "search" }) {
 		t.Error("the RSS sync never reached the broken indexer")
@@ -87,10 +83,8 @@ func TestIndexers(t *testing.T) {
 	}
 }
 
-// addBrokenIndexer adds a second indexer and then breaks it: Sonarr tests an
-// enabled indexer before saving it, even with forceSave (which only skips
-// warnings), so it is a fake that answers when added and fails from then on.
-// Only its RSS is on, so an RSS sync reaches it and nothing else. Sonarr's
+// addBrokenIndexer adds a second indexer and then breaks it: Sonarr tests an enabled indexer before saving it, even with forceSave (which only skips
+// warnings), so it is a fake that answers when added and fails from then on. Only its RSS is on, so an RSS sync reaches it and nothing else. Sonarr's
 // record of it is removed afterwards, and the fake is mended.
 func addBrokenIndexer(t *testing.T) *newznab.Indexer {
 	t.Helper()

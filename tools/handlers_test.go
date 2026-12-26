@@ -18,14 +18,11 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// The tools end to end against a canned Sonarr: the requests a handler builds
-// and the answer it projects, without a container. The live suite proves the
-// canned shapes match a real Sonarr; these pin the behaviour its fixtures
-// cannot reach - a grab gone quiet for six hours, a root folder short of
+// The tools end to end against a canned Sonarr: the requests a handler builds and the answer it projects, without a container. The live suite proves
+// the canned shapes match a real Sonarr; these pin the behaviour its fixtures cannot reach - a grab gone quiet for six hours, a root folder short of
 // space, an ambiguous title - and the edges of the pure functions.
 
-// fakeServer is a canned Sonarr API: routes on a ServeMux plus a record of
-// every request the tools made to it.
+// fakeServer is a canned Sonarr API: routes on a ServeMux plus a record of every request the tools made to it.
 type fakeServer struct {
 	mux *http.ServeMux
 	srv *httptest.Server
@@ -110,8 +107,7 @@ func writeJSON(t *testing.T, w http.ResponseWriter, v any) {
 	}
 }
 
-// session connects an in-memory MCP client to a server registering every
-// tool against the fake, with the given options.
+// session connects an in-memory MCP client to a server registering every tool against the fake, with the given options.
 func session(t *testing.T, f *fakeServer, opts Options) *mcp.ClientSession {
 	t.Helper()
 
@@ -129,13 +125,12 @@ func session(t *testing.T, f *fakeServer, opts Options) *mcp.ClientSession {
 	return connect(t, srv)
 }
 
-// hostRegistry serves the tools queued on a registry of the test's own, every
-// one of them, to an in-memory MCP client.
+// hostRegistry serves the tools queued on a registry of the test's own, every one of them, to an in-memory MCP client.
 func hostRegistry(t *testing.T, r *registry) *mcp.ClientSession {
 	t.Helper()
 
 	srv := newServer()
-	if _, err := r.queued().Register(srv, mcpregistry.Selection{EnableDelete: true}); err != nil {
+	if _, err := r.queued().Register(srv, mcpregistry.Selection{EnableWrite: true, EnableDelete: true}); err != nil {
 		t.Fatal(err)
 	}
 

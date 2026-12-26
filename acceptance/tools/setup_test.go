@@ -19,20 +19,14 @@ import (
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 )
 
-// The one journey every server in the family has: a setup built from
-// nothing with the tools alone, in the order a person would, audited, its
-// own mistake found and fixed, then taken down again with the tools, and
-// Sonarr left exactly as it was found.
+// The one journey every server in the family has: a setup built from nothing with the tools alone, in the order a person would, audited, its own
+// mistake found and fixed, then taken down again with the tools, and Sonarr left exactly as it was found.
 //
-// Here that is a tag, a custom format and a quality profile scoring it, a
-// delay and a release profile for the tag, a tracker and a download client
-// carrying it, a webhook for the tag, an import list with an exclusion, a
-// series added on the profile, an episode searched for, grabbed and
-// imported, and a backup. The setup is made the naive way and the audits
-// say what is wrong with it: the tag scopes settings before any series has
-// it, the custom format is scored by no profile, and the file that came in
-// is below the profile's cutoff. Each is fixed with the tool the finding
-// names, and the audits are clean before it all comes down.
+// Here that is a tag, a custom format and a quality profile scoring it, a delay and a release profile for the tag, a tracker and a download client
+// carrying it, a webhook for the tag, an import list with an exclusion, a series added on the profile, an episode searched for, grabbed and imported,
+// and a backup. The setup is made the naive way and the audits say what is wrong with it: the tag scopes settings before any series has it, the
+// custom format is scored by no profile, and the file that came in is below the profile's cutoff. Each is fixed with the tool the finding names, and
+// the audits are clean before it all comes down.
 func TestJourneySetupAuditFixTeardown(t *testing.T) {
 	const tag, format, profile, tracker, client, hook, list = "journey", "Journey HEVC", "Journey HD", "Journey Tracker", "Journey Blackhole", "Journey Hook", "Journey List"
 	const episode = "S01E01"
@@ -41,8 +35,7 @@ func TestJourneySetupAuditFixTeardown(t *testing.T) {
 
 	before := setupState(t)
 
-	// the tracker and the folders the blackhole reads and watches, beside
-	// the suite's own
+	// the tracker and the folders the blackhole reads and watches, beside the suite's own
 	low := release(lowTitle, bandOfBrothers.TvdbID, 1, 1, 1.1, newznab.CategoryTVHD)
 	high := release(highTitle, bandOfBrothers.TvdbID, 1, 1, 2.4, newznab.CategoryTVHD)
 	low.Seeders, low.Peers, high.Seeders, high.Peers = 20, 25, 20, 25
@@ -63,8 +56,7 @@ func TestJourneySetupAuditFixTeardown(t *testing.T) {
 	const hookHost = "journey.sonarr-mcp.test"
 	stopHook := proxy.Serve(hookHost, http.HandlerFunc(func(http.ResponseWriter, *http.Request) { heard.Add(1) }))
 
-	// whatever the journey leaves behind when it fails part way is taken
-	// down the same way, so the tests after it find Sonarr as it was
+	// whatever the journey leaves behind when it fails part way is taken down the same way, so the tests after it find Sonarr as it was
 	t.Cleanup(func() {
 		stopHook()
 		_ = os.RemoveAll(inbox)
@@ -110,8 +102,7 @@ func TestJourneySetupAuditFixTeardown(t *testing.T) {
 		_, _ = invoke("exclusion_remove", map[string]any{"exclusion": "tvdb:" + itoa(chernobyl.TvdbID)})
 	})
 
-	// 2. the audit says what the setup still lacks: the format is scored by
-	// no profile, which is fixed with the tool it names; and the tag scopes
+	// 2. the audit says what the setup still lacks: the format is scored by no profile, which is fixed with the tool it names; and the tag scopes
 	// settings while no series carries it, which the next step is
 	settings := audit(t, "audit_profiles", nil)
 	unscored := only(t, settings, "subject", format)
@@ -139,10 +130,8 @@ func TestJourneySetupAuditFixTeardown(t *testing.T) {
 		minutes = 60
 	}
 	none(t, audit(t, "audit_profiles", nil), "subject", tag)
-	// (series_add waited for Sonarr to read the show: it sets what the add
-	// asked to be monitored only then, over anything changed before)
-	// only the pilot is wanted for now: the season monitored, so new
-	// episodes would be, and every other episode in it not
+	// (series_add waited for Sonarr to read the show: it sets what the add asked to be monitored only then, over anything changed before) only the
+	// pilot is wanted for now: the season monitored, so new episodes would be, and every other episode in it not
 	call(t, "season_monitor", map[string]any{"series": bandOfBrothers.Title, "seasons": []any{1}, "monitored": true})
 	var others []any
 	for _, e := range acctest.Rows(t, call(t, "episode_list", map[string]any{"series": bandOfBrothers.Title, "season": 1})["episodes"], "episodes") {
@@ -157,10 +146,8 @@ func TestJourneySetupAuditFixTeardown(t *testing.T) {
 		t.Fatalf("the seasons after monitoring the pilot alone = %v", seasons)
 	}
 
-	// 4. the episode searched for, grabbed through the tracker to the
-	// blackhole, and what a torrent client leaves where Sonarr watches
-	// (a blackhole has no queue of its own: the grab shows as the .torrent
-	// handed to it, and as the webhook hearing of it)
+	// 4. the episode searched for, grabbed through the tracker to the blackhole, and what a torrent client leaves where Sonarr watches (a blackhole
+	// has no queue of its own: the grab shows as the .torrent handed to it, and as the webhook hearing of it)
 	grabbed := heard.Load()
 	handed := func(want int) {
 		t.Helper()
@@ -198,16 +185,14 @@ func TestJourneySetupAuditFixTeardown(t *testing.T) {
 		t.Errorf("the file that came in = %v", f)
 	}
 
-	// 5. the audit says the file is below the profile's cutoff, and nothing
-	// else of the journey's own is wrong
+	// 5. the audit says the file is below the profile's cutoff, and nothing else of the journey's own is wrong
 	below := only(t, audit(t, "audit_cutoff_unmet", nil), "series", bandOfBrothers.Title)
 	if !strings.Contains(acctest.Str(below["detail"]), episode+" WEBDL-720p") || strings.Contains(acctest.Str(below["detail"]), "Upgrades Allowed off") || !strings.Contains(acctest.Str(below["fix"]), "episode_search") {
 		t.Fatalf("the finding = %v", below)
 	}
 	journeysOwn(t, []string{tag, format, profile, tracker, client, hook, list, bandOfBrothers.Title}, "audit_cutoff_unmet")
 
-	// 6. the search the finding names, once the better release is on the
-	// tracker: it replaces the file
+	// 6. the search the finding names, once the better release is on the tracker: it replaces the file
 	if err := torrents.SetReleases(low, high); err != nil {
 		t.Fatal(err)
 	}
@@ -231,8 +216,7 @@ func TestJourneySetupAuditFixTeardown(t *testing.T) {
 	journeysOwn(t, []string{tag, format, profile, tracker, client, hook, list, bandOfBrothers.Title}, "")
 	none(t, audit(t, "audit_server", nil), "problem", "no recent backup")
 
-	// 8. taken down with the tools, in the order that lets each go, and
-	// Sonarr is as it was found
+	// 8. taken down with the tools, in the order that lets each go, and Sonarr is as it was found
 	for _, step := range teardown(bob, list, hook, client, tracker, profile, format, backupName) {
 		call(t, step.tool, step.args)
 	}
@@ -258,12 +242,9 @@ type step struct {
 	args map[string]any
 }
 
-// teardown is the order the journey's pieces come down in: the series
-// first, with its files, then what carries the tag, then the profile and
-// the format the series was on, and the backup. What takes a label is
-// named by it; the exclusion, the delay and release profiles and the tag
-// come after, by the caller. A backup name of "" means there is none to
-// delete.
+// teardown is the order the journey's pieces come down in: the series first, with its files, then what carries the tag, then the profile and the
+// format the series was on, and the backup. What takes a label is named by it; the exclusion, the delay and release profiles and the tag come after,
+// by the caller. A backup name of "" means there is none to delete.
 func teardown(series, list, hook, client, tracker, profile, format, backup string) []step {
 	steps := []step{
 		{"series_delete", map[string]any{"series": series, "delete_files": true, "confirm": true}},
@@ -280,8 +261,7 @@ func teardown(series, list, hook, client, tracker, profile, format, backup strin
 	return steps
 }
 
-// journeysOwn fails for any finding, in any audit but except, that is about
-// something the journey made.
+// journeysOwn fails for any finding, in any audit but except, that is about something the journey made.
 func journeysOwn(t *testing.T, names []string, except string) {
 	t.Helper()
 
@@ -300,8 +280,7 @@ func journeysOwn(t *testing.T, names []string, except string) {
 	}
 }
 
-// setupState is what Sonarr holds of everything the journey makes, as JSON
-// by kind, read through the SDK so that the tools are not trusted to say
+// setupState is what Sonarr holds of everything the journey makes, as JSON by kind, read through the SDK so that the tools are not trusted to say
 // they left no trace.
 func setupState(t *testing.T) map[string]string {
 	t.Helper()
@@ -337,8 +316,7 @@ func setupState(t *testing.T) map[string]string {
 	keep("import lists", lists.Answer, err)
 	exclusions, err := api.GetImportListExclusionPaged(ctx, sonarr.GetImportListExclusionPagedOptions{})
 	keep("exclusions", exclusions.Answer.Records, err)
-	// a root folder's free space moves with every file written, so it is
-	// named by what the journey could change
+	// a root folder's free space moves with every file written, so it is named by what the journey could change
 	roots, err := api.GetRootFolder(ctx)
 	type root struct {
 		ID         int
@@ -352,8 +330,7 @@ func setupState(t *testing.T) map[string]string {
 	keep("root folders", folders, err)
 	backups, err := api.GetSystemBackup(ctx)
 	keep("backups", backups.Answer, err)
-	// a series is named by what the journey could change; its statistics
-	// move with time and with the other tests
+	// a series is named by what the journey could change; its statistics move with time and with the other tests
 	series, err := api.GetSeries(ctx, sonarr.GetSeriesOptions{})
 	type named struct {
 		ID      sonarr.SeriesID

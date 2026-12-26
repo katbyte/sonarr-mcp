@@ -2,10 +2,8 @@
 
 package sonarr_test
 
-// The series, their episodes and their files: a series' whole life (looked
-// up, imported from its folder, edited, moved on disk, deleted), the episode
-// and file edits, the rename preview, the manual import, and the reads a
-// library answers - the calendar, the wanted lists, the parser.
+// The series, their episodes and their files: a series' whole life (looked up, imported from its folder, edited, moved on disk, deleted), the episode
+// and file edits, the rename preview, the manual import, and the reads a library answers - the calendar, the wanted lists, the parser.
 
 import (
 	"context"
@@ -22,8 +20,8 @@ import (
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 )
 
-// waitForFiles polls a series until Sonarr has imported want files from its
-// folder: an import or an add refreshes the series from SkyHook, then scans.
+// waitForFiles polls a series until Sonarr has imported want files from its folder: an import or an add refreshes the series from SkyHook, then
+// scans.
 func waitForFiles(ctx context.Context, t *testing.T, id sonarr.SeriesID, want int) sonarr.SeriesResource {
 	t.Helper()
 
@@ -41,16 +39,14 @@ func waitForFiles(ctx context.Context, t *testing.T, id sonarr.SeriesID, want in
 func TestSeriesLifecycle(t *testing.T) {
 	ctx := skipUnlessUp(t)
 
-	// a lookup by title answers candidates; the folder the seed left unmapped
-	// is one of them
+	// a lookup by title answers candidates; the folder the seed left unmapped is one of them
 	found := must(sc.GetSeriesLookup(ctx, theExpanse.Title)).Answer
 	i := slices.IndexFunc(found, func(s sonarr.SeriesResource) bool { return s.TvdbId == theExpanse.TvdbID })
 	if i < 0 || found[i].Title != theExpanse.Title || found[i].Year != 2015 || len(found[i].Seasons) == 0 || found[i].Id != 0 {
 		t.Fatalf("GetSeriesLookup(%s) = %d candidates, want The Expanse not yet in the library", theExpanse.Title, len(found))
 	}
 
-	// imported with its folder as its path: the files there are taken in,
-	// not downloaded again
+	// imported with its folder as its path: the files there are taken in, not downloaded again
 	imported := must(sc.PostSeriesImport(ctx, []sonarr.SeriesResource{forAdding(&found[i], "/tv/"+theExpanse.Folder)}))
 	status(t, imported.HttpResponse, http.StatusOK)
 	if len(imported.Answer) != 1 || imported.Answer[0].Id == 0 || imported.Answer[0].Path != "/tv/"+theExpanse.Folder {
@@ -124,8 +120,7 @@ func TestSeriesLifecycle(t *testing.T) {
 	}
 }
 
-// A series added with no files, and deleted with an import list exclusion,
-// so an import list never adds it back.
+// A series added with no files, and deleted with an import list exclusion, so an import list never adds it back.
 func TestSeriesAddAndDelete(t *testing.T) {
 	ctx := skipUnlessUp(t)
 
@@ -139,8 +134,7 @@ func TestSeriesAddAndDelete(t *testing.T) {
 	if added.Id == 0 || added.Path != "/tv/Band of Brothers" || added.QualityProfileId != profileID {
 		t.Fatalf("PostSeries = %+v", added)
 	}
-	// the add queues a refresh from SkyHook; deleting under it would leave
-	// what it fetches to chance, and a replay run short of a recording
+	// the add queues a refresh from SkyHook; deleting under it would leave what it fetches to chance, and a replay run short of a recording
 	if !poll(time.Minute, func() bool {
 		s := must(sc.GetSeriesById(ctx, added.Id)).Answer
 		return s.Statistics != nil && s.Statistics.TotalEpisodeCount > 0
@@ -158,8 +152,7 @@ func TestSeriesAddAndDelete(t *testing.T) {
 	status(t, must(sc.DeleteSeriesById(ctx, added.Id, sonarr.DeleteSeriesByIdOptions{DeleteFiles: new(true), AddImportListExclusion: new(true)})).HttpResponse, http.StatusOK)
 	_, err := sc.GetSeriesById(ctx, added.Id)
 	gone(t, "GetSeriesById", err)
-	// the exclusion is added after the delete answers: Sonarr handles the
-	// series' deletion in the background (ImportListExclusionService handles
+	// the exclusion is added after the delete answers: Sonarr handles the series' deletion in the background (ImportListExclusionService handles
 	// SeriesDeletedEvent asynchronously), as it does the files
 	var excluded sonarr.ImportListExclusionResource
 	if !poll(30*time.Second, func() bool {
@@ -217,8 +210,7 @@ func TestEpisodes(t *testing.T) {
 	}
 }
 
-// Chernobyl's files are the ones edited and deleted, then written back to
-// disk for a rescan to find: the rest of the suite reads them only through
+// Chernobyl's files are the ones edited and deleted, then written back to disk for a rescan to find: the rest of the suite reads them only through
 // the rename preview.
 func TestEpisodeFiles(t *testing.T) {
 	ctx := skipUnlessUp(t)
@@ -252,8 +244,7 @@ func TestEpisodeFiles(t *testing.T) {
 	if len(editor.Answer) != 2 || editor.Answer[0].ReleaseGroup != "SDK-EDITOR" {
 		t.Errorf("PutEpisodeFileEditor = %+v", editor.Answer)
 	}
-	// the bulk update changes only what each entry sets: a release group
-	// left out stays as it was
+	// the bulk update changes only what each entry sets: a release group left out stays as it was
 	bulk := must(sc.PutEpisodeFileBulk(ctx, []sonarr.EpisodeFileResource{{Id: files[1].Id, ReleaseGroup: "SDK-BULK"}, {Id: files[0].Id}}))
 	status(t, bulk.HttpResponse, http.StatusAccepted)
 	groups := map[sonarr.EpisodeFileID]string{}
@@ -282,8 +273,7 @@ func TestEpisodeFiles(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// a command read back carries its own fields, which the document's
-	// Command schema has no place for: here the series it was for
+	// a command read back carries its own fields, which the document's Command schema has no place for: here the series it was for
 	rescan := must(sc.RescanSeriesAndWait(ctx, sonarr.RescanSeriesCommand{SeriesId: id}, commandWait))
 	if got, ok := rescan.Body["seriesId"].(float64); !ok || sonarr.SeriesID(got) != id {
 		t.Errorf("RescanSeries read back for series %v, want %d: %v", rescan.Body["seriesId"], id, rescan.Body)
@@ -293,16 +283,14 @@ func TestEpisodeFiles(t *testing.T) {
 	}
 }
 
-// A file dropped into a download folder, read by the manual import, then
-// imported by the command that takes each file's series and episodes.
+// A file dropped into a download folder, read by the manual import, then imported by the command that takes each file's series and episodes.
 func TestManualImport(t *testing.T) {
 	ctx := skipUnlessUp(t)
 
 	id := seriesIDs[severance.Title]
 	dir := mkdirAll(t, testenv.DataDir(), "downloads", "manual")
 	name := "Severance.S01E03.In.Perpetuity.720p.HDTV.x264-SDK.mkv"
-	// eleven minutes: Sonarr takes anything shorter from a download folder
-	// for a sample
+	// eleven minutes: Sonarr takes anything shorter from a download folder for a sample
 	if err := fakeVideo(ctx, filepath.Join(dir, name), 11, "1280x720"); err != nil {
 		t.Fatal(err)
 	}
@@ -332,8 +320,7 @@ func TestManualImport(t *testing.T) {
 		t.Errorf("PostManualImport = %+v", re.Answer)
 	}
 
-	// the import itself is a command, the files and their episodes its own
-	// fields
+	// the import itself is a command, the files and their episodes its own fields
 	must(sc.ManualImportAndWait(ctx, sonarr.ManualImportCommand{ImportMode: "copy", Files: []map[string]any{{
 		"path": item.Path, "folderName": item.FolderName, "seriesId": id, "episodeIds": []sonarr.EpisodeID{e3.Id},
 		"quality": item.Quality, "languages": item.Languages, "releaseGroup": item.ReleaseGroup,

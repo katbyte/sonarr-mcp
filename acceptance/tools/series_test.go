@@ -70,8 +70,7 @@ func TestSeriesList(t *testing.T) {
 		})
 	}
 
-	// a page, the total that says how many there are, and where the next
-	// page starts; the last page names none
+	// a page, the total that says how many there are, and where the next page starts; the last page names none
 	page := call(t, "series_list", map[string]any{"limit": 2, "offset": 1})
 	if len(acctest.Rows(t, page["series"], "series")) != 2 || acctest.Num(t, page["total"], "total") != len(list) || acctest.Num(t, page["offset"], "offset") != 1 || acctest.Num(t, page["next_offset"], "next_offset") != 3 {
 		t.Errorf("page = %v", page)
@@ -146,8 +145,7 @@ func TestSeriesLookup(t *testing.T) {
 	callErr(t, "series_lookup", map[string]any{"term": " "})
 }
 
-// Adding a show, editing everything series_edit edits, and deleting it,
-// files and all.
+// Adding a show, editing everything series_edit edits, and deleting it, files and all.
 func TestSeriesAddEditDelete(t *testing.T) {
 	bob := bandOfBrothers.TvdbID
 	added := call(t, "series_add", map[string]any{
@@ -168,8 +166,7 @@ func TestSeriesAddEditDelete(t *testing.T) {
 	if msg := callErr(t, "series_add", map[string]any{"series": "tvdb:" + strconv.Itoa(bob)}); !strings.Contains(msg, "already in Sonarr") {
 		t.Errorf("a second add = %s", msg)
 	}
-	// a title two shows share is refused with the candidates, even when one
-	// of them has it without TheTVDB's "(US)" suffix
+	// a title two shows share is refused with the candidates, even when one of them has it without TheTVDB's "(US)" suffix
 	if msg := callErr(t, "series_add", map[string]any{"series": "The Office"}); !strings.Contains(msg, "The Office (2001) tvdb:78107") || strings.Contains(msg, "(2012) (2012)") {
 		t.Errorf("an ambiguous add = %s", msg)
 	}
@@ -199,15 +196,13 @@ func TestSeriesAddEditDelete(t *testing.T) {
 	callErr(t, "series_edit", map[string]any{"series": "Band of Brothers", "series_type": "weekly"})
 	callErr(t, "series_edit", map[string]any{"series": "Band of Brothers", "quality_profile": "4K Only"})
 
-	// a path change without moving the files only moves the record; the
-	// folder did not exist yet, so nothing moves either way
+	// a path change without moving the files only moves the record; the folder did not exist yet, so nothing moves either way
 	moved := call(t, "series_edit", map[string]any{"series": "Band of Brothers", "path": "/tv/Band of Brothers (2001)"})
 	if acctest.Str(acctest.Object(t, moved["series"], "series")["path"]) != "/tv/Band of Brothers (2001)" {
 		t.Errorf("path edit = %v", moved)
 	}
 
-	// without confirm the series is named, with what would go from disk, and
-	// is still there
+	// without confirm the series is named, with what would go from disk, and is still there
 	would := call(t, "series_delete", map[string]any{"series": "Band of Brothers", "delete_files": true, "add_import_exclusion": true})
 	if acctest.Str(would["would_delete"]) != "Band of Brothers (2001)" || acctest.Str(would["deleted"]) != "" || !acctest.IsBool(would["files_deleted"], false) || !strings.Contains(acctest.Str(would["files"]), "/tv/Band of Brothers (2001)") {
 		t.Errorf("without confirm = %v", would)
@@ -234,16 +229,14 @@ func TestSeriesRefreshAndRescan(t *testing.T) {
 		t.Errorf("after the refresh = %v", out["series"])
 	}
 
-	// queued without waiting, it answers at once with the command queued or
-	// started
+	// queued without waiting, it answers at once with the command queued or started
 	quick := call(t, "series_rescan", map[string]any{"series": chernobyl.Title, "wait_seconds": -1})
 	if s := acctest.Str(acctest.Object(t, quick["command"], "command")["status"]); s != "queued" && s != "started" && s != "completed" {
 		t.Errorf("rescan without waiting = %v", quick["command"])
 	}
 }
 
-// Renaming Chernobyl's scene-named files to the format, after a dry run
-// that shows the same plan without touching anything.
+// Renaming Chernobyl's scene-named files to the format, after a dry run that shows the same plan without touching anything.
 func TestSeriesRename(t *testing.T) {
 	plan := call(t, "series_rename", map[string]any{"series": chernobyl.Title, "dry_run": true})
 	renames := acctest.Rows(t, plan["renamed"], "renamed")

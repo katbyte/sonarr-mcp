@@ -18,11 +18,9 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// Records are the things Sonarr keeps lists of in its settings: indexers and
-// download clients, notifications, import lists, delay and release profiles,
-// path mappings, custom formats and the rest. Each kind is listed, added to,
-// changed and deleted the one way, by the tools registerRecords makes for
-// it, so a client that has changed one kind has changed them all:
+// Records are the things Sonarr keeps lists of in its settings: indexers and download clients, notifications, import lists, delay and release
+// profiles, path mappings, custom formats and the rest. Each kind is listed, added to, changed and deleted the one way, by the tools registerRecords
+// makes for it, so a client that has changed one kind has changed them all:
 //
 //   - a record is answered as Sonarr holds it, by Sonarr's own names for its
 //     properties, with its credentials left out, its tags by label, and a
@@ -32,20 +30,16 @@ import (
 //   - a delete changes nothing without confirm, and says what it would
 //     delete.
 //
-// A record is handled here as its JSON form, a map, and made the SDK's type
-// only to be sent: the tools are the same for every kind because nothing in
+// A record is handled here as its JSON form, a map, and made the SDK's type only to be sent: the tools are the same for every kind because nothing in
 // them knows a kind's fields.
 
 // recordKind is one kind of record and how the SDK reads and writes it.
 type recordKind[T any] struct {
-	// prefix names the tools: indexer makes indexer_add, indexer_edit and so
-	// on; one and many are what an answer calls a record and several
+	// prefix names the tools: indexer makes indexer_add, indexer_edit and so on; one and many are what an answer calls a record and several
 	prefix, one, many string
-	// nameKey is the property a record is named by, "name" for most; with
-	// none, a record is named by its id alone
+	// nameKey is the property a record is named by, "name" for most; with none, a record is named by its id alone
 	nameKey string
-	// loses is what goes with a record deleted, for the answer that asks
-	// for confirm
+	// loses is what goes with a record deleted, for the answer that asks for confirm
 	loses string
 
 	list   func(ctx context.Context) ([]T, error)
@@ -53,48 +47,38 @@ type recordKind[T any] struct {
 	update func(ctx context.Context, id int, rec T, force bool) (*T, error)
 	remove func(ctx context.Context, id int) error
 
-	// a provider is one of several kinds, each with settings of its own, and
-	// Sonarr can be asked to try one: kinds are the ones there are, as blank
+	// a provider is one of several kinds, each with settings of its own, and Sonarr can be asked to try one: kinds are the ones there are, as blank
 	// records
 	kinds   func(ctx context.Context) ([]T, error)
 	test    func(ctx context.Context, rec T) error
 	testAll func(ctx context.Context) ([]sonarr.ProviderTestAllResult, error)
-	// on are the properties that switch a provider on, those of them a
-	// record has set: an indexer's RSS and searches, the events a
-	// notification is sent for. Sonarr tries a provider as it is added only
-	// when it is switched on, and its test of them all tries only those
+	// on are the properties that switch a provider on, those of them a record has set: an indexer's RSS and searches, the events a notification is
+	// sent for. Sonarr tries a provider as it is added only when it is switched on, and its test of them all tries only those
 	on func(rec map[string]any) []string
 
-	// specs are the conditions a record of this kind is made of (a custom
-	// format's, an auto tag's), as blank ones by kind
+	// specs are the conditions a record of this kind is made of (a custom format's, an auto tag's), as blank ones by kind
 	specs func(ctx context.Context) ([]map[string]any, error)
 
-	// blank is what a new record starts as, for a kind that is not a
-	// provider
+	// blank is what a new record starts as, for a kind that is not a provider
 	blank func() T
-	// defaults are set on a provider's blank before what a call asks for:
-	// Sonarr's blank of a kind has everything off, and its own settings page
+	// defaults are set on a provider's blank before what a call asks for: Sonarr's blank of a kind has everything off, and its own settings page
 	// turns on what a person adding one means to have
 	defaults func(blank map[string]any)
 
-	// what each tool says of itself; a tool with nothing said is not made
-	// (indexers are listed and tested by tools of their own, and a metadata
+	// what each tool says of itself; a tool with nothing said is not made (indexers are listed and tested by tools of their own, and a metadata
 	// consumer is neither added nor deleted)
 	listSays, kindsSays, addSays, editSays, deleteSays, testSays string
 }
 
-// The properties of a record that are Sonarr's to set, or that say nothing a
-// caller can use: left out of an answer, and refused in set.
+// The properties of a record that are Sonarr's to set, or that say nothing a caller can use: left out of an answer, and refused in set.
 var recordNoise = map[string]bool{
 	"implementationName": true, "infoLink": true, "configContract": true, "presets": true, "message": true,
 }
 
-// recordLocked are the properties set may not change: what a record is, and
-// what has a place of its own in the tool's arguments.
+// recordLocked are the properties set may not change: what a record is, and what has a place of its own in the tool's arguments.
 var recordLocked = map[string]bool{"id": true, "implementation": true, "fields": true}
 
-// A record held as its JSON form has values of the few kinds JSON has; each
-// of these is one of them, or its zero when the value is of another kind.
+// A record held as its JSON form has values of the few kinds JSON has; each of these is one of them, or its zero when the value is of another kind.
 func asString(v any) string {
 	s, ok := v.(string)
 	if !ok {
@@ -142,14 +126,10 @@ func settable[T any]() []string {
 	return slices.DeleteFunc(client.Names[T](), func(name string) bool { return recordLocked[name] || recordNoise[name] })
 }
 
-// fieldSecret reports whether one of a provider's settings is a credential.
-// Sonarr marks each setting's privacy, and only the ordinary ones are shown;
-// but it does not mark them all - the API key an import list keeps for
-// another Sonarr is ordinary to it - so one named as a credential is
-// (secretSetting) is one too. And so is a list of keys and values, which is
-// a webhook's own headers: where its token goes, as Authorization, and
-// ordinary to Sonarr as well. It is hidden whole rather than shown with its
-// values blanked, so that what a caller reads back is never a shape it
+// fieldSecret reports whether one of a provider's settings is a credential. Sonarr marks each setting's privacy, and only the ordinary ones are
+// shown; but it does not mark them all - the API key an import list keeps for another Sonarr is ordinary to it - so one named as a credential is
+// (secretSetting) is one too. And so is a list of keys and values, which is a webhook's own headers: where its token goes, as Authorization, and
+// ordinary to Sonarr as well. It is hidden whole rather than shown with its values blanked, so that what a caller reads back is never a shape it
 // cannot send.
 func fieldSecret(field map[string]any) bool {
 	privacy := asString(field["privacy"])
@@ -161,8 +141,7 @@ func fieldSecret(field map[string]any) bool {
 // keyValueList is the kind of setting that is a list of keys and values.
 const keyValueList = "keyValueList"
 
-// fieldsOf are a provider's settings as Sonarr sends them: a list, each with
-// its name and value.
+// fieldsOf are a provider's settings as Sonarr sends them: a list, each with its name and value.
 func fieldsOf(rec map[string]any) []map[string]any {
 	list := asList(rec["fields"])
 	out := make([]map[string]any, 0, len(list))
@@ -175,9 +154,8 @@ func fieldsOf(rec map[string]any) []map[string]any {
 	return out
 }
 
-// ownFields gives a record a copy of its settings to change, and answers
-// them: a record cloned shares its settings with the one it was cloned
-// from, which is what a change is told apart from.
+// ownFields gives a record a copy of its settings to change, and answers them: a record cloned shares its settings with the one it was cloned from,
+// which is what a change is told apart from.
 func ownFields(rec map[string]any) []map[string]any {
 	fields := fieldsOf(rec)
 	cloned := make([]any, 0, len(fields))
@@ -192,8 +170,7 @@ func ownFields(rec map[string]any) []map[string]any {
 	return fields
 }
 
-// settingsOf are a provider's settings by name, without its credentials and
-// without the ones left empty.
+// settingsOf are a provider's settings by name, without its credentials and without the ones left empty.
 func settingsOf(rec map[string]any) map[string]any {
 	out := map[string]any{}
 	for _, field := range fieldsOf(rec) {
@@ -219,8 +196,7 @@ func settingsOf(rec map[string]any) map[string]any {
 	return out
 }
 
-// recordRow is a record as a tool answers it: Sonarr's own properties, less
-// its credentials and what says nothing, with its tags by label, its
+// recordRow is a record as a tool answers it: Sonarr's own properties, less its credentials and what says nothing, with its tags by label, its
 // settings by name, and each of its conditions the same way.
 func recordRow(rec map[string]any, tags map[sonarr.TagID]string) map[string]any {
 	out := map[string]any{}
@@ -286,8 +262,7 @@ func (k *recordKind[T]) all(ctx context.Context) ([]map[string]any, error) {
 	return out, nil
 }
 
-// label is what a record is called in an answer: its name, or its id where
-// the kind has no names.
+// label is what a record is called in an answer: its name, or its id where the kind has no names.
 func (k *recordKind[T]) label(rec map[string]any) string {
 	if name := asString(rec[k.nameKey]); name != "" {
 		return name
@@ -296,8 +271,7 @@ func (k *recordKind[T]) label(rec map[string]any) string {
 	return k.one + " " + strconv.Itoa(recordID(rec))
 }
 
-// find is the record a caller means: by its id, or by its name where the
-// kind has names. A name two records share is refused with their ids.
+// find is the record a caller means: by its id, or by its name where the kind has names. A name two records share is refused with their ids.
 func (k *recordKind[T]) find(ctx context.Context, ref string) (map[string]any, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
@@ -345,10 +319,8 @@ func (k *recordKind[T]) orName() string {
 	return " or its " + k.nameKey
 }
 
-// apply makes of a record the one a call asks for: its properties changed
-// by set, its own settings by settings, and its conditions rebuilt from the
-// kinds there are. It answers the record as the SDK takes it and what
-// changed, from and to, with a credential's value left out.
+// apply makes of a record the one a call asks for: its properties changed by set, its own settings by settings, and its conditions rebuilt from the
+// kinds there are. It answers the record as the SDK takes it and what changed, from and to, with a credential's value left out.
 func (k *recordKind[T]) apply(ctx context.Context, r *registry, base, set, settings map[string]any) (typed T, changed []string, err error) {
 	var none T
 	rec := maps.Clone(base)
@@ -386,9 +358,8 @@ func (k *recordKind[T]) apply(ctx context.Context, r *registry, base, set, setti
 	return typed, recordChanges(base, after), nil
 }
 
-// value is what a property is set to, from what a caller gave: tags by
-// label become their ids (and are made when new), a quality profile by name
-// its id, and conditions by kind the records Sonarr takes.
+// value is what a property is set to, from what a caller gave: tags by label become their ids (and are made when new), a quality profile by name its
+// id, and conditions by kind the records Sonarr takes.
 func (k *recordKind[T]) value(ctx context.Context, r *registry, name string, given any) (any, error) {
 	switch {
 	case name == "tags":
@@ -430,8 +401,7 @@ func (k *recordKind[T]) value(ctx context.Context, r *registry, name string, giv
 	}
 }
 
-// conditions builds a record's conditions from what a caller gave: each one
-// its kind, a name, whether it is negated or required, and its settings by
+// conditions builds a record's conditions from what a caller gave: each one its kind, a name, whether it is negated or required, and its settings by
 // name, set on the blank condition of that kind.
 func (k *recordKind[T]) conditions(ctx context.Context, given any) (any, error) {
 	list, ok := given.([]any)
@@ -487,8 +457,8 @@ func (k *recordKind[T]) conditions(ctx context.Context, given any) (any, error) 
 	return out, nil
 }
 
-// setFieldValues sets a provider's own settings by name, each value made what its setting holds: a choice by its name, a number or a switch
-// from text. A name it does not have is refused with the ones it has, credentials among them, since those are set here too.
+// setFieldValues sets a provider's own settings by name, each value made what its setting holds: a choice by its name, a number or a switch from
+// text. A name it does not have is refused with the ones it has, credentials among them, since those are set here too.
 func setFieldValues(one string, fields []map[string]any, settings map[string]any) error {
 	for _, key := range slices.Sorted(maps.Keys(settings)) {
 		i := slices.IndexFunc(fields, func(f map[string]any) bool { name := asString(f["name"]); return client.SameSetting(name, key) })
@@ -511,8 +481,7 @@ func setFieldValues(one string, fields []map[string]any, settings map[string]any
 	return nil
 }
 
-// recordChanges says what differs between a record and what it was, each
-// property from and to; a credential is said to be set, and never shown.
+// recordChanges says what differs between a record and what it was, each property from and to; a credential is said to be set, and never shown.
 func recordChanges(before, after map[string]any) []string {
 	var out []string
 	keys := slices.Sorted(maps.Keys(after))
@@ -524,8 +493,7 @@ func recordChanges(before, after map[string]any) []string {
 			out = append(out, key+": set")
 			continue
 		}
-		// a property at its zero is left out of a record's JSON form, so one
-		// that was 0 or false is said to have been that, not nothing
+		// a property at its zero is left out of a record's JSON form, so one that was 0 or false is said to have been that, not nothing
 		was, had := before[key]
 		if !had {
 			was = zeroLike(after[key])
@@ -554,8 +522,7 @@ func recordChanges(before, after map[string]any) []string {
 	return out
 }
 
-// zeroLike is the zero of a value's kind, for a number, a flag or text; a
-// list or an object has none worth saying, and is nothing.
+// zeroLike is the zero of a value's kind, for a number, a flag or text; a list or an object has none worth saying, and is nothing.
 func zeroLike(v any) any {
 	switch v.(type) {
 	case float64:
@@ -630,8 +597,7 @@ type (
 	}
 )
 
-// registerRecords makes the tools for one kind of record: each of list,
-// kinds, add, edit, delete and test that the kind has words for.
+// registerRecords makes the tools for one kind of record: each of list, kinds, add, edit, delete and test that the kind has words for.
 func registerRecords[T any](r *registry, k recordKind[T]) {
 	if k.nameKey == "" && k.blank == nil && k.kinds == nil {
 		panic(k.prefix + ": a kind of record with no names needs a blank to start from")
@@ -786,16 +752,13 @@ func registerRecords[T any](r *registry, k recordKind[T]) {
 				for _, rec := range all {
 					names[recordID(rec)] = k.label(rec)
 				}
-				// Sonarr answers 400 when any fails, with every result all
-				// the same; the SDK takes that as an answer, not an error
+				// Sonarr answers 400 when any fails, with every result all the same; the SDK takes that as an answer, not an error
 				results, err := k.testAll(ctx)
 				if err == nil {
 					return nil, recordTestOut{Results: testResults(results, names)}, nil
 				}
-				// a test that throws rather than fails - a webhook nothing
-				// answers - leaves Sonarr with no answer for any of them, so
-				// each that is switched on is tried on its own, as its test
-				// of them all tries them
+				// a test that throws rather than fails - a webhook nothing answers - leaves Sonarr with no answer for any of them, so each that is
+				// switched on is tried on its own, as its test of them all tries them
 				if client.StatusCode(err) < http.StatusInternalServerError || k.on == nil {
 					return nil, recordTestOut{}, err
 				}
@@ -833,8 +796,7 @@ func registerRecords[T any](r *registry, k recordKind[T]) {
 	}
 }
 
-// start is what a new record begins as: the blank of the kind asked for,
-// for a provider, and the kind's own blank otherwise.
+// start is what a new record begins as: the blank of the kind asked for, for a provider, and the kind's own blank otherwise.
 func (k *recordKind[T]) start(ctx context.Context, kind string) (map[string]any, error) {
 	if k.kinds == nil {
 		return client.ToMap(k.blank())
@@ -867,10 +829,8 @@ func (k *recordKind[T]) start(ctx context.Context, kind string) (map[string]any,
 	return nil, fmt.Errorf("no kind of %s %q (have: %s)", strings.TrimPrefix(strings.TrimPrefix(k.one, "an "), "a "), kind, strings.Join(names, ", "))
 }
 
-// forced adds a provider whether or not Sonarr's test of it passes. Sonarr
-// tries one that is switched on as it is added whatever force is - there it
-// only lets a warning through - never tries one that is switched off, and
-// saves an edit with force untried. So it goes in switched off, and an edit
+// forced adds a provider whether or not Sonarr's test of it passes. Sonarr tries one that is switched on as it is added whatever force is - there it
+// only lets a warning through - never tries one that is switched off, and saves an edit with force untried. So it goes in switched off, and an edit
 // switches it on.
 func (k *recordKind[T]) forced(ctx context.Context, rec T) (*T, error) {
 	off, err := client.ToMap(rec)
@@ -915,8 +875,7 @@ func switchedOn(names ...string) func(rec map[string]any) []string {
 	}
 }
 
-// refused explains a write Sonarr turned down. Sonarr tries a provider
-// before it saves one, and says what failed; force saves it all the same.
+// refused explains a write Sonarr turned down. Sonarr tries a provider before it saves one, and says what failed; force saves it all the same.
 func (k *recordKind[T]) refused(err error, forced bool) error {
 	if k.test == nil || forced {
 		return err

@@ -30,9 +30,8 @@ func sonarrAt(t *testing.T, base string, h http.HandlerFunc) (*Client, *[]*http.
 	return c, &seen
 }
 
-// What Sonarr says went wrong is read out of its two error shapes, each
-// thing it said on its own, and anything else is left for the client to
-// show the start of.
+// What Sonarr says went wrong is read out of its two error shapes, each thing it said on its own, and anything else is left for the client to show
+// the start of.
 func TestErrorMessages(t *testing.T) {
 	t.Parallel()
 
@@ -54,8 +53,7 @@ func TestErrorMessages(t *testing.T) {
 	}
 }
 
-// A refusal carries Sonarr's own words, joined in the error's text and one by
-// one for a tool that lists them, and a 401 says where the key is found.
+// A refusal carries Sonarr's own words, joined in the error's text and one by one for a tool that lists them, and a 401 says where the key is found.
 func TestRefusals(t *testing.T) {
 	t.Parallel()
 
@@ -83,9 +81,8 @@ func TestRefusals(t *testing.T) {
 	}
 }
 
-// A Sonarr behind a reverse proxy is reached at a URL base - http://nas/sonarr
-// - which every request has to keep, or it lands on the proxy's own 404. Each
-// request carries the key in the header Sonarr reads, and says who is asking.
+// A Sonarr behind a reverse proxy is reached at a URL base - http://nas/sonarr - which every request has to keep, or it lands on the proxy's own 404.
+// Each request carries the key in the header Sonarr reads, and says who is asking.
 func TestURLBaseKeyAndUserAgent(t *testing.T) {
 	t.Parallel()
 
@@ -113,20 +110,19 @@ func TestURLBaseKeyAndUserAgent(t *testing.T) {
 	}
 }
 
-// An address that is no address is refused before anything is sent, with
-// what a Sonarr's looks like.
+// An address that is no address is refused before anything is sent, with what a Sonarr's looks like.
 func TestNewRefusesWhatIsNoAddress(t *testing.T) {
 	t.Parallel()
 
-	for _, bad := range []string{"", "nas:8989", "http://user:pass@nas:8989", "http://nas:8989/?apikey=x"} {
+	for _, bad := range []string{"", "nas:8989", "https://user:pass@nas:8989", "https://nas:8989/?apikey=x"} {
 		if _, err := New(bad, "the-key"); err == nil {
 			t.Errorf("New(%q) made a client", bad)
 		}
 	}
-	if _, err := New("nas", "the-key"); err == nil || !strings.Contains(err.Error(), "http://nas:8989") || !strings.Contains(err.Error(), "Sonarr") {
+	if _, err := New("nas", "the-key"); err == nil || !strings.Contains(err.Error(), "https://nas:8989") || !strings.Contains(err.Error(), "Sonarr") {
 		t.Errorf("an address with no scheme = %v, want Sonarr named and an example given", err)
 	}
-	if _, err := New("http://nas:8989", ""); err == nil {
+	if _, err := New("https://nas:8989", ""); err == nil {
 		t.Error("New without an API key made a client")
 	}
 }

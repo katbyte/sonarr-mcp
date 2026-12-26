@@ -23,24 +23,19 @@ func (r *registry) renaming(ctx context.Context) (bool, error) {
 	return naming.Answer != nil && naming.Answer.RenameEpisodes, nil
 }
 
-// folders is what disk and Sonarr say about each other's folders, read once
-// for both folder audits: which series' folders are not there, and which
-// folders Sonarr does not know, paired where a folder looks like the series
-// that lost its own.
+// folders is what disk and Sonarr say about each other's folders, read once for both folder audits: which series' folders are not there, and which
+// folders Sonarr does not know, paired where a folder looks like the series that lost its own.
 type folders struct {
 	// unmapped are the folders Sonarr does not know, by root folder path
 	unmapped map[string][]sonarr.UnmappedFolder
-	// unreachable are the root folders Sonarr cannot read at all;
-	// audit_health reports those, and nothing under them can be judged
+	// unreachable are the root folders Sonarr cannot read at all; audit_health reports those, and nothing under them can be judged
 	unreachable map[string]bool
 	// missing are the series whose own folder is not on disk
 	missing map[sonarr.SeriesID]bool
-	// movedTo is the folder that looks like a series whose folder is gone,
-	// and movedFrom the series such a folder belongs to
+	// movedTo is the folder that looks like a series whose folder is gone, and movedFrom the series such a folder belongs to
 	movedTo   map[sonarr.SeriesID]sonarr.UnmappedFolder
 	movedFrom map[string]*sonarr.SeriesResource
-	// emptyRoots are the root folders that are there but hold none of their
-	// series' folders: a drive not mounted, rather than a rename
+	// emptyRoots are the root folders that are there but hold none of their series' folders: a drive not mounted, rather than a rename
 	emptyRoots map[string]int
 }
 
@@ -75,8 +70,7 @@ func (r *registry) folderState(ctx context.Context, s *snapshot) (*folders, erro
 	under := map[string]int{} // series per root folder, to spot a root that holds none of them
 	for i := range s.series {
 		series := &s.series[i]
-		// a series with no files has no folder until Sonarr imports one, so
-		// there is nothing to have lost
+		// a series with no files has no folder until Sonarr imports one, so there is nothing to have lost
 		if series.Path == "" || series.Statistics == nil || series.Statistics.EpisodeFileCount == 0 {
 			continue
 		}
@@ -127,9 +121,8 @@ func rootOf(p string, roots []string) string {
 	return ""
 }
 
-// matchingFolder finds the folder that looks like a series: its title, one of
-// its alternate titles, with or without a year in brackets. A folder renamed
-// to something else entirely is not guessed at.
+// matchingFolder finds the folder that looks like a series: its title, one of its alternate titles, with or without a year in brackets. A folder
+// renamed to something else entirely is not guessed at.
 func matchingFolder(series *sonarr.SeriesResource, unmapped []sonarr.UnmappedFolder) (sonarr.UnmappedFolder, bool) {
 	names := append([]string{series.Title, series.SortTitle}, alternateTitles(series)...)
 	want := map[string]bool{}
@@ -154,8 +147,7 @@ func matchingFolder(series *sonarr.SeriesResource, unmapped []sonarr.UnmappedFol
 	return sonarr.UnmappedFolder{}, false
 }
 
-// auditUnmappedFolders lists the folders in the root folders that no series
-// lives in, with what is in each.
+// auditUnmappedFolders lists the folders in the root folders that no series lives in, with what is in each.
 func (r *registry) auditUnmappedFolders(ctx context.Context, s *snapshot, limit int) (auditOut, error) {
 	state, err := r.folderState(ctx, s)
 	if err != nil {
@@ -196,8 +188,7 @@ func (r *registry) auditUnmappedFolders(ctx context.Context, s *snapshot, limit 
 	return out, nil
 }
 
-// auditMissingFolders finds the series whose folder is not on disk: renamed
-// or moved outside Sonarr, or on a drive that is not there.
+// auditMissingFolders finds the series whose folder is not on disk: renamed or moved outside Sonarr, or on a drive that is not there.
 func (r *registry) auditMissingFolders(ctx context.Context, s *snapshot, limit int) (auditOut, error) {
 	state, err := r.folderState(ctx, s)
 	if err != nil {
@@ -243,8 +234,7 @@ func (r *registry) auditMissingFolders(ctx context.Context, s *snapshot, limit i
 	return out, nil
 }
 
-// auditUntrackedFiles compares each series' folder with the files Sonarr
-// records, and asks Sonarr about any video file it is not tracking.
+// auditUntrackedFiles compares each series' folder with the files Sonarr records, and asks Sonarr about any video file it is not tracking.
 func (r *registry) auditUntrackedFiles(ctx context.Context, s *snapshot, limit int) (auditOut, error) {
 	if err := s.warm(ctx, reads{disk: true}); err != nil {
 		return auditOut{}, err
@@ -279,8 +269,8 @@ func (r *registry) auditUntrackedFiles(ctx context.Context, s *snapshot, limit i
 		if len(untracked) == 0 {
 			continue
 		}
-		// past the limit a file is counted and not asked about: to say why it tracks none of them Sonarr parses the whole folder, which is the
-		// slow part, and a library can have thousands of such folders
+		// past the limit a file is counted and not asked about: to say why it tracks none of them Sonarr parses the whole folder, which is the slow
+		// part, and a library can have thousands of such folders
 		if len(out.Findings) >= mcpregistry.LimitOr(limit, 100) {
 			out.Found += len(untracked)
 
@@ -375,7 +365,7 @@ func (r *registry) auditMissingFiles(ctx context.Context, s *snapshot, limit int
 		var gone []string
 		for _, f := range files {
 			if !onDisk[f.Path] {
-				gone = append(gone, episodeLabel(f.SeasonNumber, numbers[f.Id]...)+" "+path.Base(f.Path))
+				gone = append(gone, episodeLabel(f.SeasonNumber, numbers[f.ID]...)+" "+path.Base(f.Path))
 			}
 		}
 		if len(gone) == 0 {
@@ -399,9 +389,8 @@ func (r *registry) auditNaming(ctx context.Context, s *snapshot, limit int) (aud
 		return auditOut{}, err
 	}
 	out := auditOut{Scanned: len(s.series)}
-	// with renaming off Sonarr keeps every name a file arrives with, and its
-	// rename preview is empty whatever the names are - so there is nothing
-	// to compare against the format, and saying so is the finding
+	// with renaming off Sonarr keeps every name a file arrives with, and its rename preview is empty whatever the names are - so there is nothing to
+	// compare against the format, and saying so is the finding
 	if !renaming {
 		out.report(limit, finding{
 			Subject: "Rename Episodes", Problem: problemRenamingOff,

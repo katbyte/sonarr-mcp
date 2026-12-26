@@ -16,8 +16,8 @@ import (
 	"github.com/katbyte/sonarr-mcp/sdk/pandorest/workarounds"
 )
 
-// notCalled are the operations the suite leaves alone, and why. A name here
-// that the suite calls after all fails the run, so the list cannot go stale.
+// notCalled are the operations the suite leaves alone, and why. A name here that the suite calls after all fails the run, so the list cannot go
+// stale.
 var notCalled = map[string]string{
 	"PostSystemRestart":             "restarts Sonarr under the rest of the suite",
 	"PostSystemShutdown":            "stops Sonarr, and the container with it",
@@ -28,8 +28,7 @@ var notCalled = map[string]string{
 // calls is every request the suite's client sent, for the check at the end of a whole run.
 var calls client.Calls
 
-// loadDefinitions reads the definitions the SDK was generated from: the ones
-// beside the highest-versioned document under api-defs.
+// loadDefinitions reads the definitions the SDK was generated from: the ones beside the highest-versioned document under api-defs.
 func loadDefinitions() (*definitions.Service, error) {
 	svc, _ := config.Find(workarounds.Services, workarounds.Service)
 	svc, err := svc.In("../..").Resolve()
@@ -40,8 +39,8 @@ func loadDefinitions() (*definitions.Service, error) {
 	return definitions.Load(svc.Path(svc.Definitions))
 }
 
-// uncovered is what a whole run left wrong, and how many operations there are: each operation nothing called that notCalled does not excuse, and
-// each it excuses that was called after all.
+// uncovered is what a whole run left wrong, and how many operations there are: each operation nothing called that notCalled does not excuse, and each
+// it excuses that was called after all.
 func uncovered() (problems []string, total int, err error) {
 	defs, err := loadDefinitions()
 	if err != nil {

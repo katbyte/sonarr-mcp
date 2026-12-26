@@ -18,12 +18,9 @@ import (
 func registerServerTools(r *registry) {
 	client := r.client
 
-	// serverInfoOut names both versions, because both change what a caller
-	// can rely on: Sonarr's decides what the API answers, and this binary's
-	// decides which tools and fixes are in play. The second is the one that
-	// goes stale unnoticed - an MCP client keeps the binary it started with,
-	// so a session can run for hours on a build that predates the fix it is
-	// relying on, and nothing else it can call would say so.
+	// serverInfoOut names both versions, because both change what a caller can rely on: Sonarr's decides what the API answers, and this binary's
+	// decides which tools and fixes are in play. The second is the one that goes stale unnoticed - an MCP client keeps the binary it started with, so
+	// a session can run for hours on a build that predates the fix it is relying on, and nothing else it can call would say so.
 	type serverInfoOut struct {
 		InstanceName    string `json:"instance_name"`
 		Version         string `json:"sonarr_version"`
@@ -201,9 +198,8 @@ func registerServerTools(r *registry) {
 		if err != nil {
 			return nil, commandsOut{}, err
 		}
-		// Sonarr answers oldest first, and a busy one has run hundreds in the
-		// minutes it remembers: what is running or waiting comes first, then
-		// what finished, newest first, so the first page is the one wanted
+		// Sonarr answers oldest first, and a busy one has run hundreds in the minutes it remembers: what is running or waiting comes first, then what
+		// finished, newest first, so the first page is the one wanted
 		slices.SortStableFunc(res.Answer, func(a, b sonarr.CommandResource) int {
 			if doneA, doneB := commandDone(a.Status), commandDone(b.Status); doneA != doneB {
 				if doneB {
@@ -248,8 +244,7 @@ func registerServerTools(r *registry) {
 		if !slices.Contains(logLevels, level) {
 			return nil, logOut{}, fmt.Errorf("level must be one of %s, got %q", strings.Join(logLevels, ", "), in.Level)
 		}
-		// Sonarr pages its log table itself, and total is the entries at this
-		// level and above in it
+		// Sonarr pages its log table itself, and total is the entries at this level and above in it
 		records, paged, err := mcpregistry.Window(in.PageIn, func(page, size int) ([]sonarr.LogResource, int, error) {
 			res, err := client.GetLog(ctx, sonarr.GetLogOptions{Page: new(page), PageSize: new(size), SortKey: "time", SortDirection: sonarr.SortDirectionDescending, Level: level})
 			if err != nil {
@@ -315,22 +310,17 @@ func healthRank(level string) int {
 	}
 }
 
-// secretEndings are how the name of a setting that holds a credential ends,
-// lowercased, whatever is in front: apiKey, passkey and userKey, accessToken
-// and botToken, appSecret, a tracker's cookie.
+// secretEndings are how the name of a setting that holds a credential ends, lowercased, whatever is in front: apiKey, passkey and userKey,
+// accessToken and botToken, appSecret, a tracker's cookie.
 var secretEndings = []string{"key", "token", "secret", "passphrase", "cookie"}
 
-// secretAddresses are the settings that are an address which is itself the
-// credential, lowercased: whoever holds a Discord or Slack webhook's address
-// can post to it, and each of Apprise's addresses carries its service's
-// token in its host or its path (discord://id/token), where taking the
-// sign-in and the parameters out of an address does nothing.
+// secretAddresses are the settings that are an address which is itself the credential, lowercased: whoever holds a Discord or Slack webhook's address
+// can post to it, and each of Apprise's addresses carries its service's token in its host or its path (discord://id/token), where taking the sign-in
+// and the parameters out of an address does nothing.
 var secretAddresses = []string{"webhookurl", "statelessurls"}
 
-// secretSetting reports whether a setting holds a credential, by its name:
-// a password wherever the word is in it, a name that ends as a credential's
-// does, or an address that is one. It goes by the name because one left off
-// a list is a credential in an answer with nothing to say so; the price is
+// secretSetting reports whether a setting holds a credential, by its name: a password wherever the word is in it, a name that ends as a credential's
+// does, or an address that is one. It goes by the name because one left off a list is a credential in an answer with nothing to say so; the price is
 // a setting that is no secret and is not shown, which can still be set.
 func secretSetting(key string) bool {
 	k := strings.ToLower(key)

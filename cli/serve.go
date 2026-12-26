@@ -9,7 +9,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func serveCmd() *cobra.Command {
+func serveCmd(f *FlagData) *cobra.Command {
 	return &cobra.Command{
 		Use:   "serve",
 		Short: "Run the MCP server (stdio by default, HTTP with --listen)",
@@ -21,22 +21,27 @@ Streamable HTTP transport at /mcp instead, for an always-on deployment such as t
 docker-compose.yml in this repo. --auth-token (SONARR_AUTH_TOKEN) is then required, and
 clients must send "Authorization: Bearer <token>"; to serve with no token at all, which
 lets anyone who can reach the port use every tool, say so with --allow-no-auth
-(SONARR_ALLOW_NO_AUTH=true).`,
+(SONARR_ALLOW_NO_AUTH=true).
+
+Every tool only reads unless --enable-write (SONARR_ENABLE_WRITE=true) is given, and the
+tools that delete need --enable-delete beside it.`,
 		Args:          cobra.NoArgs,
-		PreRunE:       ValidateParams(connectionParams),
+		PreRunE:       func(cmd *cobra.Command, _ []string) error { return f.connection(cmd) },
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			cmd.SilenceUsage = true
 
-			f := GetFlags()
+			opts, err := f.ToolOptions()
+			if err != nil {
+				return err
+			}
 			client, err := f.NewClient()
 			if err != nil {
 				return err
 			}
 
-			// what a client is told when it connects: go-kt's words for every
-			// server, then this one's rules for the tools it is given
-			own, err := tools.Instructions(f.ToolOptions())
+			// what a client is told when it connects: go-kt's words for every server, then this one's rules for the tools it is given
+			own, err := tools.Instructions(opts)
 			if err != nil {
 				return err
 			}
@@ -48,25 +53,13 @@ lets anyone who can reach the port use every tool, say so with --allow-no-auth
 				Version: version.Version,
 			}, &mcp.ServerOptions{Instructions: server.Instructions(own...), Capabilities: server.FixedTools(), SchemaCache: mcp.NewSchemaCache()})
 
-			registered, err := tools.RegisterAll(srv, client, f.ToolOptions())
+			registered, err := tools.RegisterAll(srv, client, opts)
 			if err != nil {
 				return err
 			}
 			clog.Log.Infof("registered %d tools", len(registered))
 
-			return server.Run(cmd.Context(), srv, f.serveOptions())
+			return server.Run(cmd.Context(), srv, f.Serve)
 		},
-	}
-}
-
-// serveOptions is how this tool serves: stdio, or HTTP at --listen behind
-// --auth-token, with the health probe a container asks outside the check.
-func (f *FlagData) serveOptions() server.Options {
-	return server.Options{
-		Listen:      f.Listen,
-		AuthToken:   f.AuthToken,
-		AllowNoAuth: f.AllowNoAuth,
-		Name:        "sonarr-mcp",
-		EnvPrefix:   "SONARR",
 	}
 }

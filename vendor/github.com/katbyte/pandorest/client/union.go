@@ -37,11 +37,11 @@ func UnionOfValue(v any) Union {
 	return Union{Raw: raw}
 }
 
-// UnionIs reports whether a union holds the text value.
+// UnionIs reports whether a union holds the text value. One holding null holds no text, the empty text included.
 func UnionIs(u Union, value string) bool {
-	var text string
+	var text *string
 
-	return json.Unmarshal(u.Raw, &text) == nil && text == value
+	return json.Unmarshal(u.Raw, &text) == nil && text != nil && *text == value
 }
 
 // MarshalJSON writes the record as it came, or null for a union holding nothing.
@@ -123,7 +123,7 @@ func writtenAs(first byte) string {
 	case 't', 'f':
 		return asBool
 	case 'n':
-		return "null"
+		return jsonNull
 	default:
 		return asNumber
 	}

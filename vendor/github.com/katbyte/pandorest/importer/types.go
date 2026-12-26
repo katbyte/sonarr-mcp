@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/katbyte/pandorest/config"
 	"github.com/katbyte/pandorest/definitions"
 	"github.com/katbyte/pandorest/openapi"
 )
@@ -35,6 +36,9 @@ func (im *importer) kindOf(schemaName string) schemaKind {
 		return kindEnum
 	case s.IsUnion():
 		return kindUnion
+	case s.RefName() != "" && len(s.Properties) == 0:
+		// a second name for another schema (Forgejo's CreatePullReviewCommentOptions): the one it names, not an empty struct
+		return kindAlias
 	case len(s.Properties) > 0 && openapi.Labelled(maps.Keys(s.Properties)):
 		// a record keyed by labels is a map, resolved where it is referenced
 		return kindAlias
@@ -45,6 +49,21 @@ func (im *importer) kindOf(schemaName string) schemaKind {
 		return kindObject
 	default:
 		return kindAlias
+	}
+}
+
+// namesItself reports whether a schema that is only a second name for another comes back to itself by the names it follows.
+func (im *importer) namesItself(name string) bool {
+	seen := map[string]bool{}
+	for {
+		s := im.spec.Components.Schemas[name]
+		if s == nil || s.RefName() == "" || len(s.Properties) > 0 {
+			return false
+		}
+		if seen[name] {
+			return true
+		}
+		seen[name], name = true, s.RefName()
 	}
 }
 
@@ -82,6 +101,10 @@ func (im *importer) typeRef(s *openapi.Schema, owner, field string) definitions.
 			im.fail(fmt.Sprintf("%s.%s: $ref to undefined schema %q", owner, field, ref))
 			return definitions.TypeRef{Type: definitions.Any}
 		}
+		if im.namesItself(ref) {
+			im.fail(fmt.Sprintf("%s.%s: schema %q names only itself, by way of the schemas it names", owner, field, ref))
+			return definitions.TypeRef{Type: definitions.Any}
+		}
 		if im.kindOf(ref) == kindAlias {
 			return im.typeRef(im.spec.Components.Schemas[ref], owner, field)
 		}
@@ -105,9 +128,11 @@ func (im *importer) typeRef(s *openapi.Schema, owner, field string) definitions.
 	case openapi.TypeString:
 		return im.stringType(s)
 	case openapi.TypeInteger:
-		return integerType(s)
+		return im.integerType(s)
 	case openapi.TypeNumber:
 		switch s.Format {
+		case openapi.FormatAsText:
+			return definitions.TypeRef{Type: definitions.TextNumber}
 		case openapi.FormatUnixFloat:
 			return definitions.TypeRef{Type: definitions.UnixFloat}
 		case "float":
@@ -115,6 +140,10 @@ func (im *importer) typeRef(s *openapi.Schema, owner, field string) definitions.
 		}
 		return definitions.TypeRef{Type: definitions.Double}
 	case openapi.TypeBoolean:
+		if im.cfg.Flags {
+			return definitions.TypeRef{Type: definitions.Flag}
+		}
+
 		return definitions.TypeRef{Type: definitions.Boolean}
 	case openapi.TypeArray:
 		if len(s.PrefixItems) > 0 && im.cfg.Tuples {
@@ -204,6 +233,12 @@ func ownName(t definitions.TypeRef) (string, bool) {
 		return "float64", true
 	case definitions.Boolean:
 		return "bool", true
+	case definitions.Flag:
+		return "client.Flag", true
+	case definitions.TextInteger:
+		return "client.Integer", true
+	case definitions.TextNumber:
+		return "client.Decimal", true
 	default:
 		return "", false
 	}
@@ -331,13 +366,19 @@ func (im *importer) objectModel(name, schemaName string, s *openapi.Schema) defi
 			continue
 		}
 		seen[fname] = prop
+		// a run of numbered keys is a map by number: none of them need be there, so it is never required
+		numbered := ps.Numbered && strings.HasSuffix(prop, openapi.NumberedMark) && prop != openapi.NumberedMark
+		typ := im.typeRef(ps, name, fname)
 		m.Fields = append(m.Fields, definitions.Field{
 			Name:        fname,
 			JSONName:    prop,
 			Description: cleanText(ps.Description),
-			Type:        im.typeRef(ps, name, fname),
-			Nullable:    ps.Nullable,
-			Required:    im.cfg.SendRequired && slices.Contains(s.Required, prop),
+			Type:        typ,
+			Nullable:    ps.Nullable && !numbered,
+			Required:    im.cfg.SendRequired && slices.Contains(s.Required, prop) && !numbered,
+			Numbered:    numbered,
+			// kept only in the records a request sends, once those are known (sendEmptyLists)
+			SendsEmpty: im.cfg.SendEmptyLists && typ.Type == definitions.List && slices.Contains(s.Required, prop) && !ps.Nullable && !numbered,
 		})
 	}
 	if _, others := s.Additional(); others && im.cfg.ExtraKeys && len(m.Fields) > 0 {
@@ -522,20 +563,33 @@ func (im *importer) memberRefs(s *openapi.Schema) bool {
 	return true
 }
 
-// integerType is an integer schema as the SDK holds it: a date a workaround
-// declared in seconds or milliseconds since 1970 as Unix or UnixMilli, an
-// int64 or an int otherwise.
-func integerType(s *openapi.Schema) definitions.TypeRef {
+// integerType is an integer schema as the SDK holds it: a date a workaround declared in seconds or milliseconds since 1970 as Unix or
+// UnixMilli, an int64 where the document says so, and otherwise an int, or an int64 for one given no size when the service holds those wide.
+func (im *importer) integerType(s *openapi.Schema) definitions.TypeRef {
 	switch s.Format {
+	case openapi.FormatAsText:
+		return definitions.TypeRef{Type: definitions.TextInteger}
 	case openapi.FormatUnixSeconds:
 		return definitions.TypeRef{Type: definitions.UnixSeconds}
 	case openapi.FormatUnixMillis:
 		return definitions.TypeRef{Type: definitions.UnixMillis}
 	case "int64":
 		return definitions.TypeRef{Type: definitions.Integer64}
+	case "":
+		return definitions.TypeRef{Type: im.plainInteger()}
 	}
 
 	return definitions.TypeRef{Type: definitions.Integer}
+}
+
+// plainInteger is what holds a whole number the document gives no size: an int, or an int64 for a service that sets Int64 and for a Proxmox
+// document, whose sizes and counts are 64-bit on the server.
+func (im *importer) plainInteger() definitions.ObjectType {
+	if im.cfg.Int64 || im.cfg.Document == config.ProxmoxDocument {
+		return definitions.Integer64
+	}
+
+	return definitions.Integer
 }
 
 // stringType is a string schema as the SDK holds it: a date-time or a date

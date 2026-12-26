@@ -13,8 +13,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// mediaRow is what the file's own streams say, which is not always what its
-// name says.
+// mediaRow is what the file's own streams say, which is not always what its name says.
 type mediaRow struct {
 	Resolution     string  `json:"resolution,omitempty"`
 	VideoCodec     string  `json:"video_codec,omitempty"`
@@ -54,8 +53,7 @@ type fileRow struct {
 	Media             *mediaRow            `json:"media,omitempty"`
 }
 
-// fileEpisodes maps each file of a series to the episode numbers it holds:
-// the file resource has the season, the episodes are on the episode side.
+// fileEpisodes maps each file of a series to the episode numbers it holds: the file resource has the season, the episodes are on the episode side.
 func (r *registry) fileEpisodes(ctx context.Context, seriesID sonarr.SeriesID) (map[sonarr.EpisodeFileID][]int, error) {
 	eps, err := r.episodesOf(ctx, seriesID, nil, false)
 	if err != nil {
@@ -73,7 +71,7 @@ func (r *registry) fileEpisodes(ctx context.Context, seriesID sonarr.SeriesID) (
 
 func projectFile(f *sonarr.EpisodeFileResource, episodes []int) fileRow {
 	row := fileRow{
-		ID: f.Id, Episodes: episodeLabel(f.SeasonNumber, episodes...), RelativePath: f.RelativePath, Size: humanSize(f.Size),
+		ID: f.Id, Episodes: episodeLabel(f.SeasonNumber, episodes...), RelativePath: f.RelativePath, Size: HumanSize(f.Size),
 		Quality: qualityName(f.Quality), CutoffNotMet: boolv(f.QualityCutoffNotMet), Languages: languageNames(f.Languages),
 		ReleaseGroup: f.ReleaseGroup, CustomFormatScore: f.CustomFormatScore, Added: day(f.DateAdded.Time), Media: projectMedia(f.MediaInfo),
 	}
@@ -231,8 +229,7 @@ func registerFileTools(r *registry) {
 		if len(in.FileIDs) == 0 {
 			return nil, deleteOut{}, errors.New("name the file_ids to delete")
 		}
-		// each file is read by its id first: asked for a list, Sonarr answers
-		// 500 when any id is unknown, and the path is what the answer reports
+		// each file is read by its id first: asked for a list, Sonarr answers 500 when any id is unknown, and the path is what the answer reports
 		files := make([]*sonarr.EpisodeFileResource, 0, len(in.FileIDs))
 		for _, id := range in.FileIDs {
 			res, err := client.GetEpisodeFileById(ctx, id)
@@ -245,9 +242,8 @@ func registerFileTools(r *registry) {
 			files = append(files, res.Answer)
 		}
 
-		// a file can hold two episodes, and deleting it takes both; and an
-		// episode still monitored is one Sonarr goes and gets again, so what is
-		// said of each file is read from its episodes' own flags
+		// a file can hold two episodes, and deleting it takes both; and an episode still monitored is one Sonarr goes and gets again, so what is said
+		// of each file is read from its episodes' own flags
 		out := deleteOut{}
 		paths := make([]string, 0, len(files))
 		episodes := map[sonarr.SeriesID][]sonarr.EpisodeResource{}
@@ -260,7 +256,7 @@ func registerFileTools(r *registry) {
 				}
 				episodes[f.SeriesId] = eps
 			}
-			row := deleteRow{ID: f.Id, Path: f.Path, Size: humanSize(f.Size)}
+			row := deleteRow{ID: f.Id, Path: f.Path, Size: HumanSize(f.Size)}
 			var numbers []int
 			for _, e := range episodes[f.SeriesId] {
 				if e.EpisodeFileId != f.Id {
@@ -277,9 +273,8 @@ func registerFileTools(r *registry) {
 			paths = append(paths, f.Path)
 		}
 		if len(wanted) > 0 {
-			// Sonarr unmonitors the episodes of a file deleted through it when
-			// its Unmonitor Deleted Episodes setting is on, which is a change
-			// nobody asked for either, so both ways are said
+			// Sonarr unmonitors the episodes of a file deleted through it when its Unmonitor Deleted Episodes setting is on, which is a change nobody
+			// asked for either, so both ways are said
 			media, err := client.GetConfigMediaManagement(ctx)
 			if err != nil {
 				return nil, deleteOut{}, err

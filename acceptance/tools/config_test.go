@@ -31,8 +31,7 @@ func TestProfileList(t *testing.T) {
 	}
 }
 
-// A custom format no profile scores is listed with its specifications, and
-// the profiles audit calls it dead weight; scored, it is neither.
+// A custom format no profile scores is listed with its specifications, and the profiles audit calls it dead weight; scored, it is neither.
 func TestCustomFormatList(t *testing.T) {
 	skipUnlessReady(t)
 
@@ -98,10 +97,8 @@ func TestCustomFormatList(t *testing.T) {
 		t.Errorf("a scored format is still reported: %v", f)
 	}
 
-	// a profile that upgrades until a custom format score has every file
-	// below that score as an upgrade, whatever its quality, which is the
-	// other half of audit_cutoff_unmet. Sonarr refuses a score its formats
-	// cannot reach, so the format is worth more than the score first
+	// a profile that upgrades until a custom format score has every file below that score as an upgrade, whatever its quality, which is the other
+	// half of audit_cutoff_unmet. Sonarr refuses a score its formats cannot reach, so the format is worth more than the score first
 	for j := range p.FormatItems {
 		if p.FormatItems[j].Format == made.Answer.Id {
 			p.FormatItems[j].Score = 20
@@ -210,8 +207,7 @@ func TestRootFolders(t *testing.T) {
 		t.Errorf("removing an unknown path = %s", msg)
 	}
 
-	// with the library's own root folder gone, every series sits outside one:
-	// what removing a root folder by mistake looks like, and what the series
+	// with the library's own root folder gone, every series sits outside one: what removing a root folder by mistake looks like, and what the series
 	// audit says about it
 	call(t, "rootfolder_remove", map[string]any{"path": "/tv"})
 	loose := findings(t, call(t, "audit_series_settings", nil), "problem", "outside every root folder")

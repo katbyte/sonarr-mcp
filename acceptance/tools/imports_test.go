@@ -11,9 +11,7 @@ import (
 	"github.com/katbyte/go-kt/mcp/acctest"
 )
 
-// Importing what Sonarr has lost track of: files dropped into a series
-// folder, a file whose name says nothing, and a whole folder no series lives
-// in.
+// Importing what Sonarr has lost track of: files dropped into a series folder, a file whose name says nothing, and a whole folder no series lives in.
 
 func TestImportScanAndApply(t *testing.T) {
 	skipUnlessReady(t)
@@ -60,8 +58,7 @@ func TestImportScanAndApply(t *testing.T) {
 		t.Errorf("import_scan by folder = %v", byFolder)
 	}
 
-	// the named file imports on what Sonarr read; the other needs its
-	// episode given, and it is imported as S01E10
+	// the named file imports on what Sonarr read; the other needs its episode given, and it is imported as S01E10
 	out := call(t, "import_apply", map[string]any{"files": []any{
 		map[string]any{"path": acctest.Str(ready["path"])},
 		map[string]any{"path": acctest.Str(unknown["path"]), "series": firefly.Title, "episodes": []any{"S01E10"}, "quality": "WEBDL-1080p"},
@@ -81,8 +78,7 @@ func TestImportScanAndApply(t *testing.T) {
 			t.Errorf("%s has no file after the import: %v", want, e)
 		}
 	}
-	// a file already in the series folder is taken in where it is, and no
-	// longer shows as untracked
+	// a file already in the series folder is taken in where it is, and no longer shows as untracked
 	if _, err := os.Stat(named); err != nil {
 		t.Errorf("the imported file moved: %v", err)
 	}
@@ -107,8 +103,7 @@ func TestImportScanAndApply(t *testing.T) {
 	callErr(t, "import_scan", map[string]any{"folder": "/tv", "series": firefly.Title})
 }
 
-// The Expanse's folder is in /tv with nothing in Sonarr for it: series_import
-// matches it and takes it in, files and all.
+// The Expanse's folder is in /tv with nothing in Sonarr for it: series_import matches it and takes it in, files and all.
 func TestSeriesImport(t *testing.T) {
 	skipUnlessReady(t)
 
@@ -152,8 +147,7 @@ func TestSeriesImport(t *testing.T) {
 	if f := findings(t, call(t, "audit_unmapped_folders", nil), "subject", "/tv/"+theExpanse.Folder); len(f) != 0 {
 		t.Errorf("still unmapped: %v", f)
 	}
-	// importing it again reports it as in the library already, now it is
-	// not an unmapped folder
+	// importing it again reports it as in the library already, now it is not an unmapped folder
 	if again := call(t, "series_import", map[string]any{"folders": []any{theExpanse.Folder}}); acctest.Str(acctest.Rows(t, again["folders"], "f")[0]["status"]) != "no match" {
 		t.Errorf("importing it again = %v", again)
 	}
@@ -162,8 +156,7 @@ func TestSeriesImport(t *testing.T) {
 	}
 }
 
-// history_mark_failed on a grab: the release is blocklisted and the history
-// records the failure, for a download that finished but was bad.
+// history_mark_failed on a grab: the release is blocklisted and the history records the failure, for a download that finished but was bad.
 func TestHistoryMarkFailed(t *testing.T) {
 	job := grabEpisode(t, breakingBad.Title, "S01E06")
 	hist := call(t, "history_list", map[string]any{"series": breakingBad.Title, "episode": "S01E06", "events": []any{"grabbed"}})
@@ -213,8 +206,7 @@ func TestHistoryList(t *testing.T) {
 			t.Fatalf("not newest first at %d", i)
 		}
 	}
-	// a scan of files already in a series folder records nothing, so what
-	// Breaking Bad's downloads did is all there is to find, by event
+	// a scan of files already in a series folder records nothing, so what Breaking Bad's downloads did is all there is to find, by event
 	grabs := call(t, "history_list", map[string]any{"series": breakingBad.Title, "events": []any{"grabbed"}})
 	for _, e := range acctest.Rows(t, grabs["entries"], "entries") {
 		if acctest.Str(e["event"]) != "grabbed" || acctest.Str(e["series"]) != breakingBad.Title || acctest.Str(e["indexer"]) != fakeIndexerName {
@@ -228,8 +220,7 @@ func TestHistoryList(t *testing.T) {
 	if recent := call(t, "history_list", map[string]any{"days": 1, "limit": 1}); acctest.Num(t, recent["total"], "total") < 1 {
 		t.Errorf("the last day's history = %v", recent)
 	}
-	// the page after the first starts where the first said it would, whether
-	// Sonarr pages the history or the days are counted here: an offset of 1
+	// the page after the first starts where the first said it would, whether Sonarr pages the history or the days are counted here: an offset of 1
 	// under a limit of 2 falls inside Sonarr's own first page
 	for _, filter := range []map[string]any{{}, {"days": 1}} {
 		first := call(t, "history_list", mergeArgs(filter, map[string]any{"limit": 2}))

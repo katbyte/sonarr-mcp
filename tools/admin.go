@@ -18,13 +18,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// The tools for running Sonarr itself rather than its library: quality
-// profiles and the sizes behind them, what import lists may not add, one
-// change across many series, backups, updates, restarting, disk space, the
-// log files, and the folders it can see.
+// The tools for running Sonarr itself rather than its library: quality profiles and the sizes behind them, what import lists may not add, one change
+// across many series, backups, updates, restarting, disk space, the log files, and the folders it can see.
 
-// qualityNames are the qualities and groups a profile's items name, best
-// first.
+// qualityNames are the qualities and groups a profile's items name, best first.
 func qualityNames(items []sonarr.QualityProfileQualityItemResource) []string {
 	var out []string
 	for _, it := range slices.Backward(items) {
@@ -62,8 +59,7 @@ func allow(it *sonarr.QualityProfileQualityItemResource, allowed bool) {
 	}
 }
 
-// profileChange is what profile_create and profile_edit take: the settings a
-// quality profile has, by the names profile_list answers them under.
+// profileChange is what profile_create and profile_edit take: the settings a quality profile has, by the names profile_list answers them under.
 type profileChange struct {
 	Name              string         `json:"name,omitempty"                       jsonschema:"what to call it"`
 	UpgradeAllowed    *bool          `json:"upgrade_allowed,omitempty"            jsonschema:"whether Sonarr replaces a file with a better one"`
@@ -76,8 +72,7 @@ type profileChange struct {
 	FormatScores      map[string]int `json:"custom_format_scores,omitempty"       jsonschema:"custom format name to the score this profile gives it; 0 stops scoring it"`
 }
 
-// apply changes a profile as asked, refusing a quality or a format it does
-// not have with the ones it does.
+// apply changes a profile as asked, refusing a quality or a format it does not have with the ones it does.
 func (c *profileChange) apply(p *sonarr.QualityProfileResource) error {
 	known := qualityNames(p.Items)
 	for _, name := range slices.Concat(c.Allowed, c.Allow, c.Disallow) {
@@ -165,9 +160,10 @@ func registerProfileTools(r *registry) {
 		Changed []string   `json:"changed,omitempty" jsonschema:"what changed, from and to"`
 	}
 
+	// the name comes first, as a person asked whether to make the profile (--ask) is shown the arguments in this order
 	type createIn struct {
-		CopyOf string `json:"copy_of,omitempty" jsonschema:"the profile to start from, by name or id; without it, Sonarr's blank profile with nothing allowed"`
 		profileChange
+		CopyOf string `json:"copy_of,omitempty" jsonschema:"the profile to start from, by name or id; without it, Sonarr's blank profile with nothing allowed"`
 	}
 	add(r, writeTool, &mcp.Tool{
 		Name:        "profile_create",
@@ -566,8 +562,7 @@ func registerBulkTools(r *registry) {
 			return nil, bulkOut{}, errors.New("nothing to change: give a setting, or tags to add or take off")
 		}
 
-		// the same series edited beside this call waits its turn, and a tag
-		// made on the way is made once
+		// the same series edited beside this call waits its turn, and a tag made on the way is made once
 		if len(in.AddTags) > 0 {
 			things = append(things, lock.String(tagsLock))
 		}
@@ -637,7 +632,7 @@ func registerSystemTools(r *registry) {
 		Time string `json:"time"`
 	}
 	projectBackup := func(b *sonarr.BackupResource) backupRow {
-		return backupRow{ID: b.Id, Name: b.Name, Kind: string(b.Type), Size: humanSize(b.Size), Time: stamp(b.Time.Time)}
+		return backupRow{ID: b.Id, Name: b.Name, Kind: string(b.Type), Size: HumanSize(b.Size), Time: stamp(b.Time.Time)}
 	}
 	backups := func(ctx context.Context) ([]sonarr.BackupResource, error) {
 		res, err := client.GetSystemBackup(ctx)
@@ -861,7 +856,7 @@ func registerSystemTools(r *registry) {
 		disks, paged := mcpregistry.Page(res.Answer, in)
 		out := diskOut{PageOut: paged, Disks: make([]diskRow, 0, len(disks))}
 		for _, d := range disks {
-			row := diskRow{Path: d.Path, Label: d.Label, Free: humanSize(d.FreeSpace), Total: humanSize(d.TotalSpace)}
+			row := diskRow{Path: d.Path, Label: d.Label, Free: HumanSize(d.FreeSpace), Total: HumanSize(d.TotalSpace)}
 			if d.TotalSpace > 0 {
 				row.FreePercent = float64(d.FreeSpace*1000/d.TotalSpace) / 10
 			}
@@ -971,8 +966,7 @@ func registerSystemTools(r *registry) {
 		case cur.Answer.Status == sonarr.CommandStatusStarted:
 			return nil, cancelOut{}, fmt.Errorf("command %d (%s) has already started, and Sonarr cannot stop a command once it is running", in.CommandID, cur.Answer.Name)
 		}
-		// it may start between the look and the call, which Sonarr answers
-		// with a conflict
+		// it may start between the look and the call, which Sonarr answers with a conflict
 		if _, err := client.DeleteCommandById(ctx, in.CommandID); err != nil {
 			if apiclient.StatusCode(err) == http.StatusConflict {
 				return nil, cancelOut{}, fmt.Errorf("command %d (%s) has already started, and Sonarr cannot stop a command once it is running", in.CommandID, cur.Answer.Name)
@@ -1005,8 +999,7 @@ func registerSystemTools(r *registry) {
 		Description: "The folders (and with files, the files) in a folder as Sonarr sees it: for finding the path a root folder, a remote path mapping or an import takes, which is the path inside Sonarr's container and not the host's.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in browseIn) (*mcp.CallToolResult, browseOut, error) {
 		path := strings.TrimSpace(in.Path)
-		// Sonarr lists the contents of a path ending in a separator, and the
-		// parent's contents otherwise
+		// Sonarr lists the contents of a path ending in a separator, and the parent's contents otherwise
 		if path != "" && !strings.HasSuffix(path, "/") {
 			path += "/"
 		}
@@ -1019,7 +1012,7 @@ func registerSystemTools(r *registry) {
 			rows = append(rows, browseRow{Name: d.Name, Path: d.Path, Kind: "folder"})
 		}
 		for _, f := range res.Files {
-			rows = append(rows, browseRow{Name: f.Name, Path: f.Path, Kind: "file", Size: humanSize(f.Size)})
+			rows = append(rows, browseRow{Name: f.Name, Path: f.Path, Kind: "file", Size: HumanSize(f.Size)})
 		}
 		out := browseOut{Path: strings.TrimSuffix(path, "/"), Parent: res.Parent}
 		out.Entries, out.PageOut = mcpregistry.Page(rows, in.PageIn)

@@ -1,11 +1,8 @@
-// Package cassettes cuts the lists of every show a provider knows down to the
-// shows a test suite uses, as the replay proxy records them.
+// Package cassettes cuts the lists of every show a provider knows down to the shows a test suite uses, as the replay proxy records them.
 //
-// Sonarr fetches two such lists as it starts: the scene names from
-// services.sonarr.tv (1.6 MB, every alias of every series) and XEM's names
-// and mapped series. A suite reads only its own series' entries, so its
-// recordings keep only those: the rest would be most of the cassettes, and
-// churn on every re-record for shows no test touches.
+// Sonarr fetches two such lists as it starts: the scene names from services.sonarr.tv (1.6 MB, every alias of every series) and XEM's names and
+// mapped series. A suite reads only its own series' entries, so its recordings keep only those: the rest would be most of the cassettes, and churn on
+// every re-record for shows no test touches.
 package cassettes
 
 import (
@@ -16,8 +13,7 @@ import (
 	"strings"
 )
 
-// ForSeries returns the proxy's Trim option (replayproxy.Options.Trim) for
-// a suite whose series have these TheTVDB ids.
+// ForSeries returns the proxy's Trim option (replayproxy.Options.Trim) for a suite whose series have these TheTVDB ids.
 func ForSeries(tvdbIDs ...int) map[string]func([]byte) ([]byte, error) {
 	keep := func(id string) bool {
 		n, err := strconv.Atoi(id)
@@ -31,8 +27,7 @@ func ForSeries(tvdbIDs ...int) map[string]func([]byte) ([]byte, error) {
 	}
 }
 
-// sceneMappings keeps the scene names of the kept series: a list of
-// {"tvdbId": 78874, "title": ...}.
+// sceneMappings keeps the scene names of the kept series: a list of {"tvdbId": 78874, "title": ...}.
 func sceneMappings(body []byte, keep func(string) bool) ([]byte, error) {
 	var all []json.RawMessage
 	if err := json.Unmarshal(body, &all); err != nil {
@@ -54,8 +49,7 @@ func sceneMappings(body []byte, keep func(string) bool) ([]byte, error) {
 	return json.Marshal(kept)
 }
 
-// xemData keeps the kept series in XEM's "data", which is keyed by TheTVDB id
-// for the names, and a list of ids for the series XEM maps.
+// xemData keeps the kept series in XEM's "data", which is keyed by TheTVDB id for the names, and a list of ids for the series XEM maps.
 func xemData(body []byte, keep func(string) bool) ([]byte, error) {
 	var answer map[string]json.RawMessage
 	if err := json.Unmarshal(body, &answer); err != nil {

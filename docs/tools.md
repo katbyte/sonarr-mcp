@@ -1,6 +1,6 @@
 # Tools
 
-Every tool sonarr-mcp has, and the rules they all follow. `sonarr-mcp tools --toolsets all --enable-delete` prints the same list from the program itself.
+Every tool sonarr-mcp has, and the rules they all follow. `sonarr-mcp tools --toolsets all --enable-write --enable-delete` prints the same list from the program itself.
 
 Which tools load is in [toolsets.md](toolsets.md). The audits have a page of their own: [audits.md](audits.md).
 
@@ -15,11 +15,14 @@ Which tools load is in [toolsets.md](toolsets.md). The audits have a page of the
 
 ## Guard rails
 
-- **Read-only means absent.** `--read-only` loads the 69 tools that change nothing. A tool that changes Sonarr is then not listed at all, rather than refused when called.
-- **Deleting is opt-in.** The 15 delete tools load only with `--enable-delete`. They are `series_delete`, `file_delete`, `tag_delete`, `backup_delete`, and the `_delete` tool of each kind of settings record.
+- **Only reading, unless you say.** Without `--enable-write`, only the 69 tools that change nothing load. A tool that changes Sonarr is then not listed at all, rather than refused when called.
+- **Deleting is opt-in.** The 15 delete tools load only with `--enable-delete`, beside `--enable-write`. They are `series_delete`, `file_delete`, `tag_delete`, `backup_delete`, and the `_delete` tool of each kind of settings record.
+- **`--ask` asks you first.** Each call of a tool that changes or deletes runs only when you say yes at the client. A call that only shows what it would do is not asked about. It needs `--enable-write`, and a client that cannot ask is refused those calls.
 - **A delete waits to be confirmed.** Without `confirm` it changes nothing and answers `would_delete`: what a confirmed call would remove.
 - **`file_delete` warns first.** It names every episode each file holds. It warns when Sonarr still monitors them, since Sonarr then downloads them again, or stops monitoring them if it is set to.
 - **Four more wait for `confirm`.** They are `server_restart`, `server_shutdown`, `backup_restore`, and a change to the host's settings, which can cut this server off from Sonarr.
+- **Credentials are set, never shown.** An indexer's key, a download client's password or a notification's token can be written, and is left out of every answer.
+- **Text from outside is cleaned.** Release names, plots and download client messages lose hidden characters and are cut at 2,000 characters.
 
 ## Series
 
@@ -180,10 +183,10 @@ Much of what a tool answers was written by someone else: a release name from a p
 
 ## A log of changes
 
-With `SONARR_LOG=INFO`, each call of a tool that changes Sonarr is logged as one line: the tool, its arguments, and whether it was refused, failed or answered.
+With `--log info`, each call of a tool that changes Sonarr is logged as one line: the tool, its arguments, and whether it was refused, failed or answered.
 
 - What a record is saved with (`settings`, `set`) is logged by name only, each value blanked, since some of it is a credential.
 - An argument named as a credential is blanked too.
 - An address is logged without who it signs in as, or the value of any parameter.
 
-`SONARR_LOG=TRACE` logs every request and answer, blanked the same way.
+`--log trace` logs every request and answer, blanked the same way.

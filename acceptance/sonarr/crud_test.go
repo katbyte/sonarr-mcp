@@ -2,10 +2,8 @@
 
 package sonarr_test
 
-// Create, read, update and delete for every resource Sonarr lets a caller
-// configure. Each create must answer 201 and each update 202, which is what
-// the sonarr-created-accepted workaround claims; the client would already
-// fail a call answered in a status it does not expect, and status() says in
+// Create, read, update and delete for every resource Sonarr lets a caller configure. Each create must answer 201 and each update 202, which is what
+// the sonarr-created-accepted workaround claims; the client would already fail a call answered in a status it does not expect, and status() says in
 // each test which status that was.
 
 import (
@@ -30,11 +28,9 @@ func gone(t *testing.T, what string, err error) {
 	}
 }
 
-// goneFromCache checks a read of something deleted fails the way Sonarr's
-// cached lookups fail: CustomFormatService.GetById and
-// AutoTaggingService.GetById index a dictionary of everything, and an id that
-// is not in it throws KeyNotFoundException, which Sonarr answers with a 500
-// rather than the 404 its other resources give.
+// goneFromCache checks a read of something deleted fails the way Sonarr's cached lookups fail: CustomFormatService.GetById and
+// AutoTaggingService.GetById index a dictionary of everything, and an id that is not in it throws KeyNotFoundException, which Sonarr answers with a
+// 500 rather than the 404 its other resources give.
 func goneFromCache(t *testing.T, what string, err error) {
 	t.Helper()
 
@@ -218,8 +214,7 @@ func TestQualityDefinitions(t *testing.T) {
 		t.Errorf("PutQualityDefinitionById = %+v", upd.Answer)
 	}
 
-	// the bulk update answers every definition - but as Sonarr cached them:
-	// QualityDefinitionService.UpdateMany writes the database and, unlike
+	// the bulk update answers every definition - but as Sonarr cached them: QualityDefinitionService.UpdateMany writes the database and, unlike
 	// Update, leaves the cache the answer is read from as it was
 	def.Title = original
 	many := must(sc.PutQualityDefinitionUpdate(ctx, []sonarr.QualityDefinitionResource{def}))
@@ -234,8 +229,7 @@ func TestQualityDefinitions(t *testing.T) {
 	}
 }
 
-// formatSpec is the custom format specification of an implementation, from
-// Sonarr's own schema, with its value set.
+// formatSpec is the custom format specification of an implementation, from Sonarr's own schema, with its value set.
 func formatSpec(t *testing.T, schema []sonarr.CustomFormatSpecificationSchema, implementation, name string, value any) sonarr.CustomFormatSpecificationSchema {
 	t.Helper()
 
@@ -514,8 +508,7 @@ func TestAutoTagging(t *testing.T) {
 	goneFromCache(t, "GetAutoTaggingById", err)
 }
 
-// Language profiles are gone from Sonarr 4 - languages are custom formats
-// now - but the routes stay for old clients, answering one fixed profile and
+// Language profiles are gone from Sonarr 4 - languages are custom formats now - but the routes stay for old clients, answering one fixed profile and
 // accepting writes they ignore.
 //
 //nolint:staticcheck // the suite proves the deprecated operations still answer

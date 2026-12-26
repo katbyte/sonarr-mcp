@@ -16,8 +16,8 @@ var (
 	records = &openapi.Schema{Type: openapi.TypeArray, Items: &openapi.Schema{Type: openapi.TypeObject}}
 )
 
-// sonarrCommands are the commands the tools queue by name, each with the fields it reads from the body beside its name. Sonarr's document
-// describes none of them: it has one open body for every command. A scheduled task run by the name Sonarr lists it under is queued the plain way.
+// sonarrCommands are the commands the tools queue by name, each with the fields it reads from the body beside its name. Sonarr's document describes
+// none of them: it has one open body for every command. A scheduled task run by the name Sonarr lists it under is queued the plain way.
 var sonarrCommands = pandorest.CommandSet{
 	Post:     "POST /api/v3/command",
 	Get:      "GET /api/v3/command/{id}",

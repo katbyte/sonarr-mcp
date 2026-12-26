@@ -2,27 +2,27 @@ package tools
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"reflect"
 	"slices"
 	"strings"
 
+	mcpregistry "github.com/katbyte/go-kt/mcp/registry"
 	"github.com/katbyte/pandorest/client"
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// configSection is one section of Sonarr's settings, each a single record
-// with an id of its own, read and written whole.
+// configSection is one section of Sonarr's settings, each a single record with an id of its own, read and written whole.
 type configSection struct {
 	name    string
 	aliases []string
 	// names are the settings the section has, by Sonarr's names for them
 	names []string
 	read  func(ctx context.Context) (map[string]any, error)
-	// shape is a section as Sonarr takes it, from its JSON form: a value of
-	// the wrong kind is refused here, before anything is sent
+	// shape is a section as Sonarr takes it, from its JSON form: a value of the wrong kind is refused here, before anything is sent
 	shape func(settings map[string]any) (map[string]any, error)
 	write func(ctx context.Context, settings map[string]any) error
 }
@@ -113,13 +113,12 @@ func (r *registry) configSections() []configSection {
 	}
 }
 
-// configSectionNames says which sections there are, for a refusal and for
-// the tools' own words.
+// configSectionNames says which sections there are, for a refusal and for the tools' own words.
 const configSectionNames = "naming, mediamanagement, host, ui, indexer, downloadclient or importlist"
 
 // findSection is the section a caller named.
 func (r *registry) findSection(name string) (*configSection, error) {
-	want := strings.ToLower(strings.TrimSpace(name))
+	want := sectionKey(name)
 	for _, s := range r.configSections() {
 		if s.name == want || slices.Contains(s.aliases, want) {
 			return &s, nil
@@ -127,6 +126,36 @@ func (r *registry) findSection(name string) (*configSection, error) {
 	}
 
 	return nil, fmt.Errorf("section must be %s, got %q", configSectionNames, name)
+}
+
+// sectionKey is a section's name as a caller gave it, the way it is looked up.
+func sectionKey(name string) string {
+	return strings.ToLower(strings.TrimSpace(name))
+}
+
+// configEditAsked is what a person asked about a config_edit call is told (--ask). Only the host section holds back without confirm, so a call to any
+// other is asked about, and only where Sonarr listens or lets a caller in can cut this server off.
+func configEditAsked(_ context.Context, call mcpregistry.AskedCall) (mcpregistry.AskedCall, error) {
+	var in struct {
+		Section string         `json:"section"`
+		Set     map[string]any `json:"set"`
+	}
+	if err := json.Unmarshal(call.Arguments, &in); err != nil {
+		return call, err
+	}
+	if sectionKey(in.Section) != "host" {
+		call.Preview = false
+
+		return call, nil
+	}
+
+	for name := range in.Set {
+		if slices.ContainsFunc(lockingOut, func(n string) bool { return client.SameSetting(n, name) }) {
+			call.Risk = "It can cut this server off from Sonarr."
+		}
+	}
+
+	return call, nil
 }
 
 // withoutSecrets is a section without its credentials.
@@ -137,8 +166,7 @@ func withoutSecrets(settings map[string]any) map[string]any {
 	return out
 }
 
-// lockingOut are the host settings that can cut this server off from Sonarr:
-// where it listens, and how it lets a caller in.
+// lockingOut are the host settings that can cut this server off from Sonarr: where it listens, and how it lets a caller in.
 var lockingOut = []string{"port", "sslPort", "enableSsl", "bindAddress", "urlBase", "authenticationMethod", "authenticationRequired", "apiKey", "sslCertPath", "sslCertPassword"}
 
 func registerConfigEdit(r *registry) {
@@ -212,10 +240,8 @@ func registerConfigEdit(r *registry) {
 		}
 		out.Changed = changed
 
-		// Sonarr takes some settings and does not keep them (a username while
-		// nothing asks anyone to sign in), so the section is read back and
-		// what did not hold is said, rather than a change reported that did
-		// not happen
+		// Sonarr takes some settings and does not keep them (a username while nothing asks anyone to sign in), so the section is read back and what
+		// did not hold is said, rather than a change reported that did not happen
 		after, err := sec.read(ctx)
 		if err != nil {
 			return nil, out, err
@@ -231,8 +257,7 @@ func registerConfigEdit(r *registry) {
 	})
 }
 
-// namingExampleOptions are what the naming examples are asked with: a
-// naming section, as config_get shows one, with any changes over it.
+// namingExampleOptions are what the naming examples are asked with: a naming section, as config_get shows one, with any changes over it.
 func namingExampleOptions(settings map[string]any) sonarr.GetConfigNamingExamplesOptions {
 	flag := func(name string) *bool {
 		v, ok := settings[name].(bool)
@@ -251,8 +276,7 @@ func namingExampleOptions(settings map[string]any) sonarr.GetConfigNamingExample
 		return new(int(v))
 	}
 
-	// Sonarr answers for its saved settings when no id comes with them,
-	// whatever else does
+	// Sonarr answers for its saved settings when no id comes with them, whatever else does
 	return sonarr.GetConfigNamingExamplesOptions{
 		Id: number("id"), RenameEpisodes: flag("renameEpisodes"), ReplaceIllegalCharacters: flag("replaceIllegalCharacters"),
 		ColonReplacementFormat: number("colonReplacementFormat"), CustomColonReplacementFormat: asString(settings["customColonReplacementFormat"]), MultiEpisodeStyle: number("multiEpisodeStyle"),

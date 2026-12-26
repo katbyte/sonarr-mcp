@@ -7,7 +7,7 @@
 ```go
 import "github.com/katbyte/sonarr-mcp/sdk/sonarr"
 
-c, err := sonarr.New("http://nas:8989", os.Getenv("SONARR_TOKEN"))
+c, err := sonarr.New("https://nas:8989", os.Getenv("SONARR_TOKEN")) // a plain http one needs client.WithPlainHTTP(), unless on this machine
 
 series, err := c.GetSeries(ctx) // options may be left out when none is needed
 for _, s := range series.Answer { ... }

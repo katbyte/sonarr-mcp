@@ -2,10 +2,8 @@
 
 package sonarr_test
 
-// The settings: each section read, read again by its id, and written back.
-// A section is one object Sonarr keeps whole, so the write-back is the
-// round trip every settings change makes - read it, change a field, send the
-// lot - and it has to leave everything else as it was.
+// The settings: each section read, read again by its id, and written back. A section is one object Sonarr keeps whole, so the write-back is the round
+// trip every settings change makes - read it, change a field, send the lot - and it has to leave everything else as it was.
 
 import (
 	"net/http"
@@ -24,8 +22,7 @@ func TestConfigNaming(t *testing.T) {
 	if byID := must(sc.GetConfigNamingById(ctx, cfg.Id)).Answer; byID.StandardEpisodeFormat != cfg.StandardEpisodeFormat {
 		t.Errorf("GetConfigNamingById = %+v", byID)
 	}
-	// the examples are the formats given applied to a sample episode: the
-	// settings page previews a form not yet saved
+	// the examples are the formats given applied to a sample episode: the settings page previews a form not yet saved
 	examples := must(sc.GetConfigNamingExamples(ctx, sonarr.GetConfigNamingExamplesOptions{
 		RenameEpisodes: new(true), StandardEpisodeFormat: cfg.StandardEpisodeFormat, DailyEpisodeFormat: cfg.DailyEpisodeFormat,
 		AnimeEpisodeFormat: cfg.AnimeEpisodeFormat, SeriesFolderFormat: cfg.SeriesFolderFormat, SeasonFolderFormat: cfg.SeasonFolderFormat,
@@ -35,8 +32,7 @@ func TestConfigNaming(t *testing.T) {
 		t.Errorf("GetConfigNamingExamples = %+v", examples)
 	}
 
-	// with renaming off, Sonarr keeps the names files arrive with and its
-	// rename preview is empty whatever they are; on, it lists Chernobyl's
+	// with renaming off, Sonarr keeps the names files arrive with and its rename preview is empty whatever they are; on, it lists Chernobyl's
 	// scene-named files
 	chernobylID := seriesIDs[chernobyl.Title]
 	if plan := must(sc.GetRename(ctx, sonarr.GetRenameOptions{SeriesId: chernobylID})).Answer; cfg.RenameEpisodes || len(plan) != 0 {
@@ -108,9 +104,8 @@ func TestConfigUI(t *testing.T) {
 	status(t, must(sc.PutConfigUiById(ctx, cfg.Id, cfg)).HttpResponse, http.StatusAccepted)
 }
 
-// The host settings hold the API key the suite runs on, the port and the
-// authentication: the write-back sends them as read, and the key is checked
-// to be the same afterwards (Sonarr never writes a key sent in the body).
+// The host settings hold the API key the suite runs on, the port and the authentication: the write-back sends them as read, and the key is checked to
+// be the same afterwards (Sonarr never writes a key sent in the body).
 func TestConfigHost(t *testing.T) {
 	ctx := skipUnlessUp(t)
 
@@ -121,13 +116,10 @@ func TestConfigHost(t *testing.T) {
 	if byID := must(sc.GetConfigHostById(ctx, cfg.Id)).Answer; byID.Port != cfg.Port || byID.ApiKey != cfg.ApiKey {
 		t.Errorf("GetConfigHostById = %+v", byID)
 	}
-	// Sonarr 4.0.20 refuses to save the host settings while Allowed Hosts is
-	// empty and authentication is not required - its own settings page
-	// included - and a config.xml written before the setting existed leaves
-	// it empty. The hosts the suite reaches Sonarr by (127.0.0.1) and Sonarr
-	// reaches itself by (localhost) keep everything allowed; there is no
-	// putting it back to empty, which Sonarr refuses, and no "*", which it
-	// refuses too.
+	// Sonarr 4.0.20 refuses to save the host settings while Allowed Hosts is empty and authentication is not required - its own settings page
+	// included - and a config.xml written before the setting existed leaves it empty. The hosts the suite reaches Sonarr by (127.0.0.1) and Sonarr
+	// reaches itself by (localhost) keep everything allowed; there is no putting it back to empty, which Sonarr refuses, and no "*", which it refuses
+	// too.
 	if cfg.AllowedHosts == "" {
 		cfg.AllowedHosts = "127.0.0.1,localhost"
 	}

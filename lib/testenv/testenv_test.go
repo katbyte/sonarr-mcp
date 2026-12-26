@@ -7,8 +7,7 @@ import (
 	"testing"
 )
 
-// A suite runs only when the script's whole environment is there: a server
-// and a key without the container to start is somebody's own Sonarr.
+// A suite runs only when the script's whole environment is there: a server and a key without the container to start is somebody's own Sonarr.
 func TestConfigured(t *testing.T) {
 	for _, name := range []string{"SONARR_SERVER", "SONARR_TOKEN", "SONARR_TEST_CONTAINER"} {
 		t.Setenv(name, "")
@@ -29,8 +28,7 @@ func TestConfigured(t *testing.T) {
 	}
 }
 
-// The container reaches this process by the name the script gave it, and the
-// library is under the directory the script laid out.
+// The container reaches this process by the name the script gave it, and the library is under the directory the script laid out.
 func TestHostAndDataDir(t *testing.T) {
 	t.Setenv("SONARR_TEST_HOST", "")
 	t.Setenv("SONARR_TEST_DATA", "")
@@ -45,8 +43,7 @@ func TestHostAndDataDir(t *testing.T) {
 	}
 }
 
-// A fake listens where the script told the container to look, the suite's
-// default when it named nothing, and a port that is no number is said.
+// A fake listens where the script told the container to look, the suite's default when it named nothing, and a port that is no number is said.
 func TestPortFrom(t *testing.T) {
 	t.Setenv("SONARR_TEST_INDEXER_PORT", "")
 	if n, err := portFrom("TEST_INDEXER_PORT", 18381); err != nil || n != 18381 {
@@ -64,8 +61,7 @@ func TestPortFrom(t *testing.T) {
 	}
 }
 
-// A run's made-up release details can be had again by naming its seed, and a
-// seed that is no number is said rather than taken for none.
+// A run's made-up release details can be had again by naming its seed, and a seed that is no number is said rather than taken for none.
 func TestSeedFromEnv(t *testing.T) {
 	t.Setenv("SONARR_TEST_SEED", "")
 	if n, err := seedFromEnv(); err != nil || n != 0 {
@@ -83,8 +79,7 @@ func TestSeedFromEnv(t *testing.T) {
 	}
 }
 
-// Stopping fakes that never started is harmless, so a suite's clean-up can
-// run after any failure.
+// Stopping fakes that never started is harmless, so a suite's clean-up can run after any failure.
 func TestStopNothing(t *testing.T) {
 	t.Parallel()
 

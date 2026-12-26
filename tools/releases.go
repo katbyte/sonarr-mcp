@@ -13,8 +13,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// releaseRow is one release an interactive search found, with Sonarr's
-// verdict on it.
+// releaseRow is one release an interactive search found, with Sonarr's verdict on it.
 type releaseRow struct {
 	GUID              string   `json:"guid"                    jsonschema:"with indexer_id, what release_grab takes"`
 	IndexerID         int      `json:"indexer_id"`
@@ -36,7 +35,7 @@ type releaseRow struct {
 func projectRelease(rel *sonarr.ReleaseResource) releaseRow {
 	row := releaseRow{
 		GUID: rel.Guid, IndexerID: rel.IndexerId, Indexer: rel.Indexer, Title: rel.Title, Quality: qualityName(rel.Quality),
-		Size: humanSize(rel.Size), AgeDays: rel.Age, Protocol: string(rel.Protocol), Seeders: rel.Seeders,
+		Size: HumanSize(rel.Size), AgeDays: rel.Age, Protocol: string(rel.Protocol), Seeders: rel.Seeders,
 		Languages: languageNames(rel.Languages), ReleaseGroup: rel.ReleaseGroup, CustomFormatScore: rel.CustomFormatScore,
 		Approved: boolv(rel.Approved), Rejections: rel.Rejections,
 	}
@@ -103,8 +102,7 @@ func registerReleaseTools(r *registry) {
 		for i := range res.Answer {
 			rows = append(rows, projectRelease(&res.Answer[i]))
 		}
-		// Sonarr answers in its own preference order; approved first keeps
-		// that order within each half
+		// Sonarr answers in its own preference order; approved first keeps that order within each half
 		slices.SortStableFunc(rows, func(a, b releaseRow) int {
 			switch {
 			case a.Approved == b.Approved:
@@ -143,9 +141,8 @@ func registerReleaseTools(r *registry) {
 		if in.GUID == "" || in.IndexerID == 0 {
 			return nil, grabOut{}, errors.New("guid and indexer_id are both required, from release_search")
 		}
-		// Sonarr answers a grab with the request echoed back, so what was
-		// grabbed is read from the history entry it records, which carries
-		// the release's guid
+		// Sonarr answers a grab with the request echoed back, so what was grabbed is read from the history entry it records, which carries the
+		// release's guid
 		since := time.Now().Add(-time.Minute).UTC()
 		if _, err := client.PostRelease(ctx, sonarr.ReleaseResource{Guid: in.GUID, IndexerId: in.IndexerID}); err != nil {
 			return nil, grabOut{}, err
@@ -260,8 +257,7 @@ func registerReleaseTools(r *registry) {
 		if err != nil {
 			return nil, wantedOut{}, err
 		}
-		// a search that was only queued has grabbed nothing yet, and the
-		// check would wait its turn behind it
+		// a search that was only queued has grabbed nothing yet, and the check would wait its turn behind it
 		if in.Wait >= 0 {
 			if err := r.refreshQueue(ctx); err != nil {
 				return nil, wantedOut{}, err

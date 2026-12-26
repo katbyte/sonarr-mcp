@@ -16,7 +16,7 @@ make cover      # every suite, merged into one coverage figure
 
 - how tools load, and the toolsets
 - the rules behind each audit
-- the settings: flags, config files and the HTTP token
+- the settings: flags, the environment, the settings file and the HTTP token
 - the Go client, against a stand-in server
 - the fake indexer, the fake download client and the recorder the live suites use
 

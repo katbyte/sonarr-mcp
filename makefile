@@ -36,7 +36,7 @@ TYPOS=$(TOOLS_BIN)/typos
 YAMLLINT=$(TOOLS_BIN)/yamllint
 ZIZMOR=$(TOOLS_BIN)/zizmor
 
-# golangci-lint with the azproviderlint module plugin compiled in (.tools/.custom-gcl.yml);
+# golangci-lint with the azproviderlint and deadcode module plugins compiled in (.tools/.custom-gcl.yml);
 # lint runs use this binary, the plain go.mod one exists to bootstrap `golangci-lint custom`
 GOLANGCI_LINT_MODULES=$(TOOLS_BIN)/golangci-with-modules
 

@@ -13,15 +13,14 @@ import (
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 )
 
-// Shared projections and lookups: the trimmed shapes every tool answers in,
-// and the name resolution for the things Sonarr only knows by id - quality
+// Shared projections and lookups: the trimmed shapes every tool answers in, and the name resolution for the things Sonarr only knows by id - quality
 // profiles, tags, root folders.
 
 // boolv reads an optional flag, false when unset.
 func boolv(b *bool) bool { return b != nil && *b }
 
-// answered is the record a call answered with, or an error naming what was asked for when it answered with none: a record that is read to be
-// written back must not go back empty.
+// answered is the record a call answered with, or an error naming what was asked for when it answered with none: a record that is read to be written
+// back must not go back empty.
 func answered[T any](record *T, what string) (T, error) {
 	if record == nil {
 		var none T
@@ -32,8 +31,7 @@ func answered[T any](record *T, what string) (T, error) {
 	return *record, nil
 }
 
-// episodeLabel is how an episode is named for a person: S01E02, or S01E02-E03
-// for a file holding several.
+// episodeLabel is how an episode is named for a person: S01E02, or S01E02-E03 for a file holding several.
 func episodeLabel(season int, episodes ...int) string {
 	if len(episodes) == 0 {
 		return fmt.Sprintf("S%02d", season)
@@ -48,8 +46,7 @@ func episodeLabel(season int, episodes ...int) string {
 	return label
 }
 
-// qualityName is a file or release's quality as Sonarr names it, with a
-// proper or repack marked.
+// qualityName is a file or release's quality as Sonarr names it, with a proper or repack marked.
 func qualityName(q *sonarr.QualityModel) string {
 	if q == nil || q.Quality == nil {
 		return ""
@@ -79,8 +76,8 @@ func languageNames(langs []sonarr.Language) []string {
 	return out
 }
 
-// humanSize renders a byte count the way a person reads disk space.
-func humanSize(n int64) string {
+// HumanSize is a byte count as a person reads disk space, such as 1.5 GiB, for the tools and the info command alike.
+func HumanSize(n int64) string {
 	const unit = 1024
 	if n < unit {
 		return fmt.Sprintf("%d B", n)
@@ -112,19 +109,22 @@ func stamp(t time.Time) string {
 	return t.UTC().Format(time.RFC3339)
 }
 
-// aired reports whether an episode has aired: it has an air date, and the
-// date is in the past.
+// aired reports whether an episode has aired: it has an air date, and the date is in the past.
 func aired(e *sonarr.EpisodeResource, now time.Time) bool {
-	t := e.AirDateUtc.Time
+	return airedBy(e.AirDateUtc, e.AirDate, now)
+}
+
+// airedBy reports whether an episode with these air dates has aired, the time it aired first and its day when Sonarr has no time.
+func airedBy(utc sonarr.Time, day sonarr.Day, now time.Time) bool {
+	t := utc.Time
 	if t.IsZero() {
-		t = e.AirDate.Time
+		t = day.Time
 	}
 
 	return !t.IsZero() && t.Before(now)
 }
 
-// runtimeMinutes reads a media info runtime ("00:44:12", "44:12" or
-// "1:02:03.456") as whole minutes, and whether it could.
+// runtimeMinutes reads a media info runtime ("00:44:12", "44:12" or "1:02:03.456") as whole minutes, and whether it could.
 func runtimeMinutes(s string) (float64, bool) {
 	s = strings.TrimSpace(s)
 	if s == "" {
@@ -157,8 +157,7 @@ func (r *registry) profileNames(ctx context.Context) (map[sonarr.QualityProfileI
 	return out, nil
 }
 
-// resolveProfile finds a quality profile by name (any case) or id, listing
-// the profiles when none matches.
+// resolveProfile finds a quality profile by name (any case) or id, listing the profiles when none matches.
 func (r *registry) resolveProfile(ctx context.Context, ref string) (*sonarr.QualityProfileResource, error) {
 	res, err := r.client.GetQualityProfile(ctx)
 	if err != nil {
@@ -205,8 +204,7 @@ func labels(ids []sonarr.TagID, byID map[sonarr.TagID]string) []string {
 	return out
 }
 
-// resolveTags turns tag labels into ids. A label Sonarr does not have is
-// created when create is set, and an error naming the existing labels
+// resolveTags turns tag labels into ids. A label Sonarr does not have is created when create is set, and an error naming the existing labels
 // otherwise. Sonarr stores labels lower case, so matching ignores case.
 func (r *registry) resolveTags(ctx context.Context, refs []string, create bool) ([]sonarr.TagID, error) {
 	res, err := r.client.GetTag(ctx)
@@ -253,8 +251,7 @@ func (r *registry) resolveTags(ctx context.Context, refs []string, create bool) 
 	return out, nil
 }
 
-// resolveRootFolder finds a root folder by its path, or the only one when
-// ref is empty and there is exactly one.
+// resolveRootFolder finds a root folder by its path, or the only one when ref is empty and there is exactly one.
 func (r *registry) resolveRootFolder(ctx context.Context, ref string) (*sonarr.RootFolderResource, error) {
 	res, err := r.client.GetRootFolder(ctx)
 	if err != nil {
@@ -283,10 +280,8 @@ func (r *registry) resolveRootFolder(ctx context.Context, ref string) (*sonarr.R
 
 // Commands -----------------------------------------------------------------
 
-// commandWait is how long a tool that runs a command waits for it by
-// default: long enough for a refresh or a search against a few indexers, short
-// enough that a slow one is reported as still running rather than hanging the
-// session.
+// commandWait is how long a tool that runs a command waits for it by default: long enough for a refresh or a search against a few indexers, short
+// enough that a slow one is reported as still running rather than hanging the session.
 const commandWait = 60 * time.Second
 
 // commandPoll is how often a running command is looked at.

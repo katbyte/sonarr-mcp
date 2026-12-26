@@ -10,14 +10,12 @@ import (
 	"time"
 )
 
-// Every list is paged the one way, so a client that has paged one can page
-// them all: it takes limit and offset, and answers total, offset and
-// next_offset beside its rows. And every tool that deletes takes confirm and
-// says what it would delete without it.
+// Every list is paged the one way, so a client that has paged one can page them all: it takes limit and offset, and answers total, offset and
+// next_offset beside its rows. And every tool that deletes takes confirm and says what it would delete without it.
 func TestEveryListPagesAndEveryDeleteConfirms(t *testing.T) {
 	t.Parallel()
 
-	listed, err := session(t, newFakeServer(t), Options{EnableDelete: true}).ListTools(t.Context(), nil)
+	listed, err := session(t, newFakeServer(t), Options{EnableWrite: true, EnableDelete: true}).ListTools(t.Context(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,9 +67,8 @@ func TestEveryListPagesAndEveryDeleteConfirms(t *testing.T) {
 	}
 }
 
-// A delete changes nothing until it is confirmed, and says what a confirmed
-// call would remove: the series and, with its files asked for too, the folder
-// and how much is in it.
+// A delete changes nothing until it is confirmed, and says what a confirmed call would remove: the series and, with its files asked for too, the
+// folder and how much is in it.
 func TestDeletesWaitForConfirm(t *testing.T) {
 	t.Parallel()
 
@@ -86,7 +83,7 @@ func TestDeletesWaitForConfirm(t *testing.T) {
 	f.answer(t, "GET /api/v3/episode", []any{})
 	f.mux.HandleFunc("DELETE /api/v3/series/{id}", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	f.mux.HandleFunc("DELETE /api/v3/episodefile/{id}", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	cs := session(t, f, Options{EnableDelete: true})
+	cs := session(t, f, Options{EnableWrite: true, EnableDelete: true})
 
 	would := mustCall(t, cs, "series_delete", map[string]any{"series": "Firefly", "delete_files": true})
 	if text(would["would_delete"]) != "Firefly (2002)" || text(would["deleted"]) != "" || flag(would["files_deleted"]) {
@@ -112,8 +109,7 @@ func TestDeletesWaitForConfirm(t *testing.T) {
 	}
 }
 
-// A list answers the page asked for and where the next one starts, through
-// the tool as a client calls it.
+// A list answers the page asked for and where the next one starts, through the tool as a client calls it.
 func TestListsPageThroughTheTools(t *testing.T) {
 	t.Parallel()
 
@@ -125,7 +121,7 @@ func TestListsPageThroughTheTools(t *testing.T) {
 	f.answer(t, "GET /api/v3/series", series)
 	f.answer(t, "GET /api/v3/qualityprofile", []any{})
 	f.answer(t, "GET /api/v3/tag", []any{})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	first := mustCall(t, cs, "series_list", map[string]any{"limit": 2})
 	if number(first["total"]) != 5 || number(first["offset"]) != 0 || number(first["next_offset"]) != 2 || len(rowsOf(first["series"])) != 2 {
@@ -137,10 +133,8 @@ func TestListsPageThroughTheTools(t *testing.T) {
 	}
 }
 
-// The history is paged by Sonarr when no age is asked for, from the offset
-// asked for even when that falls inside one of its pages; with an age it is
-// read newest first as far as the first entry older than that, and the count
-// is of the entries inside it.
+// The history is paged by Sonarr when no age is asked for, from the offset asked for even when that falls inside one of its pages; with an age it is
+// read newest first as far as the first entry older than that, and the count is of the entries inside it.
 func TestHistoryListPages(t *testing.T) {
 	t.Parallel()
 
@@ -160,7 +154,7 @@ func TestHistoryListPages(t *testing.T) {
 		from := min((n-1)*size, len(all))
 		writeJSON(t, w, map[string]any{"page": n, "pageSize": size, "totalRecords": len(all), "records": all[from:min(from+size, len(all))]})
 	})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	titles := func(out map[string]any) []string {
 		entries := rowsOf(out["entries"])
@@ -189,8 +183,7 @@ func TestHistoryListPages(t *testing.T) {
 	}
 }
 
-// A command a tool started is followed by its id, on its own, rather than
-// looked for among the housekeeping Sonarr runs every minute.
+// A command a tool started is followed by its id, on its own, rather than looked for among the housekeeping Sonarr runs every minute.
 func TestCommandListFollowsOneByID(t *testing.T) {
 	t.Parallel()
 
@@ -198,7 +191,7 @@ func TestCommandListFollowsOneByID(t *testing.T) {
 	f.answer(t, "GET /api/v3/command", []any{map[string]any{"id": 1, "name": "RefreshMonitoredDownloads", "status": "completed"}, map[string]any{"id": 7, "name": "CheckHealth", "status": "completed"}, map[string]any{"id": 42, "name": "SeriesSearch", "status": "started"}, map[string]any{"id": 3, "name": "RssSync", "status": "queued"}})
 	f.answer(t, "GET /api/v3/command/42", map[string]any{"id": 42, "name": "SeriesSearch", "status": "started"})
 	f.answerStatus(t, "GET /api/v3/command/43", http.StatusNotFound, map[string]any{"message": "NotFound"})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	one := mustCall(t, cs, "command_list", map[string]any{"command_id": 42})
 	if rows := rowsOf(one["commands"]); len(rows) != 1 || number(rows[0]["command_id"]) != 42 || text(rows[0]["status"]) != "started" || number(one["total"]) != 1 {
@@ -207,8 +200,7 @@ func TestCommandListFollowsOneByID(t *testing.T) {
 	if msg := mustFail(t, cs, "command_list", map[string]any{"command_id": 43}); !strings.Contains(msg, "no command 43") {
 		t.Errorf("an unknown command = %q", msg)
 	}
-	// Sonarr answers oldest first: what is running or waiting leads, then
-	// what finished, the newest of it first
+	// Sonarr answers oldest first: what is running or waiting leads, then what finished, the newest of it first
 	all := rowsOf(mustCall(t, cs, "command_list", nil)["commands"])
 	order := make([]int, 0, len(all))
 	for _, c := range all {
@@ -219,14 +211,13 @@ func TestCommandListFollowsOneByID(t *testing.T) {
 	}
 }
 
-// An argument a tool does not take is refused, and the refusal names the
-// ones it does: a caller that mistyped offset is shown limit and offset,
+// An argument a tool does not take is refused, and the refusal names the ones it does: a caller that mistyped offset is shown limit and offset,
 // rather than left to conclude the list cannot be paged.
 func TestAnUnknownArgumentIsToldTheToolsOwn(t *testing.T) {
 	t.Parallel()
 
 	f := newFakeServer(t)
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 	if msg := mustFail(t, cs, "tag_list", map[string]any{"ofset": 5}); !strings.Contains(msg, "ofset") || !strings.Contains(msg, "tag_list takes limit and offset") {
 		t.Errorf("the refusal = %q", msg)
 	}

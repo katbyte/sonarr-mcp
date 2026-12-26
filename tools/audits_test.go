@@ -20,8 +20,7 @@ import (
 // ago is a time that far in the past, as Sonarr writes one.
 func ago(d time.Duration) string { return time.Now().Add(-d).UTC().Format(time.RFC3339) }
 
-// library answers the series list with the given series, and each series
-// by its id.
+// library answers the series list with the given series, and each series by its id.
 func library(t *testing.T, f *fakeServer, series ...map[string]any) {
 	t.Helper()
 
@@ -56,9 +55,8 @@ func problems(out map[string]any) []string {
 	return got
 }
 
-// Only the downloads a person must deal with are findings: a finished one
-// Sonarr cannot import, one waiting too long, an unreachable client, one
-// that never started. A download going well, or one just queued, is not.
+// Only the downloads a person must deal with are findings: a finished one Sonarr cannot import, one waiting too long, an unreachable client, one that
+// never started. A download going well, or one just queued, is not.
 func TestAuditStuckDownloads(t *testing.T) {
 	t.Parallel()
 
@@ -88,7 +86,7 @@ func TestAuditStuckDownloads(t *testing.T) {
 			"added": ago(time.Hour),
 		},
 	))
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	out := mustCall(t, cs, "audit_stuck_downloads", nil)
 	want := []string{"cannot import", "waiting to import", "download client unreachable", "not starting"}
@@ -98,8 +96,7 @@ func TestAuditStuckDownloads(t *testing.T) {
 	if number(out["scanned"]) != 6 || number(out["total_findings"]) != 4 {
 		t.Errorf("scanned %v, found %v", out["scanned"], out["total_findings"])
 	}
-	// a download Sonarr cannot match to a series is still a finding in a
-	// library of one series, and says Sonarr's reason
+	// a download Sonarr cannot match to a series is still a finding in a library of one series, and says Sonarr's reason
 	blocked := rowsOf(out["findings"])[0]
 	if !strings.Contains(text(blocked["detail"]), "Unknown Series") || !strings.Contains(text(blocked["fix"]), "import_apply") {
 		t.Errorf("the blocked download = %v", blocked)
@@ -112,8 +109,7 @@ func TestAuditStuckDownloads(t *testing.T) {
 	}
 }
 
-// Failures are grouped by episode, most repeated first; a grab counts as
-// lost only once it is old enough, and only when nothing was heard of its
+// Failures are grouped by episode, most repeated first; a grab counts as lost only once it is old enough, and only when nothing was heard of its
 // download again - no import, no failure, not in the queue.
 func TestAuditFailedDownloads(t *testing.T) {
 	t.Parallel()
@@ -150,7 +146,7 @@ func TestAuditFailedDownloads(t *testing.T) {
 	})
 	// the queue's id is in another case from the history's
 	f.answer(t, "GET /api/v3/queue", page(map[string]any{"id": 7, "seriesId": 1, "downloadId": "sab_4", "status": "downloading"}))
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	out := mustCall(t, cs, "audit_failed_downloads", nil)
 	want := []string{"repeated failures", "download failed", "grab went nowhere"}
@@ -169,9 +165,8 @@ func TestAuditFailedDownloads(t *testing.T) {
 	}
 }
 
-// Health checks come errors first, and a root folder is short of space
-// under a floor, or under a share of its disk when Sonarr knows the disk's
-// size; one Sonarr cannot reach is reported as that instead.
+// Health checks come errors first, and a root folder is short of space under a floor, or under a share of its disk when Sonarr knows the disk's size;
+// one Sonarr cannot reach is reported as that instead.
 func TestAuditHealth(t *testing.T) {
 	t.Parallel()
 
@@ -192,7 +187,7 @@ func TestAuditHealth(t *testing.T) {
 		{"path": "/", "totalSpace": 1000 * gib},
 		{"path": "/big", "totalSpace": 8192 * gib},
 	})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	out := mustCall(t, cs, "audit_health", nil)
 	rows := rowsOf(out["findings"])
@@ -222,8 +217,7 @@ func TestAuditHealth(t *testing.T) {
 	}
 }
 
-// A title several series share is refused with every match listed, and the
-// year, a provider id or Sonarr's id picks one.
+// A title several series share is refused with every match listed, and the year, a provider id or Sonarr's id picks one.
 func TestSeriesNamesThatFitSeveral(t *testing.T) {
 	t.Parallel()
 
@@ -235,7 +229,7 @@ func TestSeriesNamesThatFitSeveral(t *testing.T) {
 	)
 	f.answer(t, "GET /api/v3/qualityprofile", []any{})
 	f.answer(t, "GET /api/v3/tag", []any{})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	msg := mustFail(t, cs, "series_get", map[string]any{"series": "the office"})
 	for _, want := range []string{"matches 2 series", "The Office (2001)", "The Office (2005)", "add the year"} {
@@ -253,16 +247,14 @@ func TestSeriesNamesThatFitSeveral(t *testing.T) {
 	}
 }
 
-// With Rename Episodes off Sonarr's rename plan is always empty, so
-// series_rename refuses rather than report nothing to do, and sends no
-// command.
+// With Rename Episodes off Sonarr's rename plan is always empty, so series_rename refuses rather than report nothing to do, and sends no command.
 func TestSeriesRenameRefusesWithRenamingOff(t *testing.T) {
 	t.Parallel()
 
 	f := newFakeServer(t)
 	library(t, f, map[string]any{"id": 3, "title": "Firefly", "year": 2002, "path": "/tv/Firefly"})
 	f.answer(t, "GET /api/v3/config/naming", map[string]any{"id": 1, "renameEpisodes": false})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	if msg := mustFail(t, cs, "series_rename", map[string]any{"series": "Firefly"}); !strings.Contains(msg, "Rename Episodes setting is off") {
 		t.Errorf("the refusal = %q", msg)
@@ -272,8 +264,7 @@ func TestSeriesRenameRefusesWithRenamingOff(t *testing.T) {
 	}
 }
 
-// file_delete reads every file before deleting any, so one unknown id
-// deletes nothing.
+// file_delete reads every file before deleting any, so one unknown id deletes nothing.
 func TestFileDeleteChecksEveryFileFirst(t *testing.T) {
 	t.Parallel()
 
@@ -282,7 +273,7 @@ func TestFileDeleteChecksEveryFileFirst(t *testing.T) {
 	f.answerStatus(t, "GET /api/v3/episodefile/8", http.StatusNotFound, map[string]any{"message": "NotFound"})
 	f.answer(t, "GET /api/v3/episode", []any{})
 	f.mux.HandleFunc("DELETE /api/v3/episodefile/{id}", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	cs := session(t, f, Options{EnableDelete: true})
+	cs := session(t, f, Options{EnableWrite: true, EnableDelete: true})
 
 	if msg := mustFail(t, cs, "file_delete", map[string]any{"file_ids": []any{7, 8}, "confirm": true}); !strings.Contains(msg, "no episode file 8") {
 		t.Errorf("the refusal = %q", msg)
@@ -297,10 +288,8 @@ func TestFileDeleteChecksEveryFileFirst(t *testing.T) {
 	}
 }
 
-// A file can hold two episodes, and Sonarr downloads again what it still
-// monitors: the answer names every episode a file takes with it, and warns of
-// the ones that would come back, before anything is deleted and after. With
-// Sonarr set to unmonitor what is deleted it says that instead.
+// A file can hold two episodes, and Sonarr downloads again what it still monitors: the answer names every episode a file takes with it, and warns of
+// the ones that would come back, before anything is deleted and after. With Sonarr set to unmonitor what is deleted it says that instead.
 func TestFileDeleteNamesEveryEpisodeAndWarns(t *testing.T) {
 	t.Parallel()
 
@@ -318,7 +307,7 @@ func TestFileDeleteNamesEveryEpisodeAndWarns(t *testing.T) {
 		writeJSON(t, w, map[string]any{"id": 1, "autoUnmonitorPreviouslyDownloadedEpisodes": unmonitors.Load()})
 	})
 	f.mux.HandleFunc("DELETE /api/v3/episodefile/{id}", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	cs := session(t, f, Options{EnableDelete: true})
+	cs := session(t, f, Options{EnableWrite: true, EnableDelete: true})
 
 	would := mustCall(t, cs, "file_delete", map[string]any{"file_ids": []any{7, 9}})
 	files := rowsOf(would["files"])
@@ -332,8 +321,7 @@ func TestFileDeleteNamesEveryEpisodeAndWarns(t *testing.T) {
 		t.Errorf("the warning = %q, want the one monitored episode on these files and how to stop it coming back", w)
 	}
 
-	// nothing on the file is monitored: nothing to warn of, and the setting
-	// is not asked for
+	// nothing on the file is monitored: nothing to warn of, and the setting is not asked for
 	asked := len(f.requests("/api/v3/config/mediamanagement"))
 	if quiet := mustCall(t, cs, "file_delete", map[string]any{"file_ids": []any{9}}); text(quiet["warning"]) != "" || len(f.requests("/api/v3/config/mediamanagement")) != asked {
 		t.Errorf("a file of unmonitored episodes = %v", quiet)
@@ -344,8 +332,7 @@ func TestFileDeleteNamesEveryEpisodeAndWarns(t *testing.T) {
 		t.Errorf("the confirmed delete = %v", done)
 	}
 
-	// Sonarr set to unmonitor what is deleted changes the episode's flag
-	// instead, which is said too
+	// Sonarr set to unmonitor what is deleted changes the episode's flag instead, which is said too
 	unmonitors.Store(true)
 	set := mustCall(t, cs, "file_delete", map[string]any{"file_ids": []any{7}})
 	if w := text(set["warning"]); !strings.Contains(w, "stops monitoring S01E01") || strings.Contains(w, "downloads them again once") || !flag(rowsOf(set["files"])[0]["monitored"]) {
@@ -353,10 +340,8 @@ func TestFileDeleteNamesEveryEpisodeAndWarns(t *testing.T) {
 	}
 }
 
-// A season's flag is not a count of its episodes: episode_monitor leaves it
-// be, so a season can say unmonitored with monitored episodes in it. Asked to
-// unmonitor that season, the tool unmonitors those episodes rather than
-// finding nothing to do, and sends the series only when a flag of its own
+// A season's flag is not a count of its episodes: episode_monitor leaves it be, so a season can say unmonitored with monitored episodes in it. Asked
+// to unmonitor that season, the tool unmonitors those episodes rather than finding nothing to do, and sends the series only when a flag of its own
 // changes.
 func TestSeasonMonitorSetsEpisodesTheFlagMissed(t *testing.T) {
 	t.Parallel()
@@ -382,7 +367,7 @@ func TestSeasonMonitorSetsEpisodesTheFlagMissed(t *testing.T) {
 		w.WriteHeader(http.StatusAccepted)
 		writeJSON(t, w, firefly)
 	})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	out := mustCall(t, cs, "season_monitor", map[string]any{"series": "Firefly", "seasons": []any{1}, "monitored": false})
 	if changed := strs(out["changed"]); len(changed) != 1 || !strings.Contains(changed[0], "season 1: 2 episodes monitored false") {
@@ -401,8 +386,7 @@ func TestSeasonMonitorSetsEpisodesTheFlagMissed(t *testing.T) {
 		t.Errorf("a season already as asked, episodes and all = %v", out)
 	}
 
-	// monitoring a season already monitored, with nothing in it to set, sends
-	// nothing either
+	// monitoring a season already monitored, with nothing in it to set, sends nothing either
 	if out := mustCall(t, cs, "season_monitor", map[string]any{"series": "Firefly", "seasons": []any{2}, "monitored": true}); len(strs(out["changed"])) != 0 || len(f.sent(http.MethodPut, "/api/v3/series/1")) != 0 {
 		t.Errorf("a monitored season of a monitored series = %v", out)
 	}
@@ -416,8 +400,7 @@ func TestSeasonMonitorSetsEpisodesTheFlagMissed(t *testing.T) {
 	}
 }
 
-// Monitoring a season of a series that is not monitored does nothing unless
-// the series follows, whether or not the season's own flag had to change.
+// Monitoring a season of a series that is not monitored does nothing unless the series follows, whether or not the season's own flag had to change.
 func TestSeasonMonitorTurnsTheSeriesOn(t *testing.T) {
 	t.Parallel()
 
@@ -430,7 +413,7 @@ func TestSeasonMonitorTurnsTheSeriesOn(t *testing.T) {
 		w.WriteHeader(http.StatusAccepted)
 		writeJSON(t, w, firefly)
 	})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	out := mustCall(t, cs, "season_monitor", map[string]any{"series": "Firefly", "seasons": []any{1}, "monitored": true})
 	if changed := strs(out["changed"]); !slices.Equal(changed, []string{"series: monitored true"}) {
@@ -448,8 +431,7 @@ func TestSeasonMonitorTurnsTheSeriesOn(t *testing.T) {
 	}
 }
 
-// Testing every indexer answers 400 when any fails, with every result in
-// the body: the tool reports each, rather than the 400.
+// Testing every indexer answers 400 when any fails, with every result in the body: the tool reports each, rather than the 400.
 func TestIndexerTestReadsFailures(t *testing.T) {
 	t.Parallel()
 
@@ -459,7 +441,7 @@ func TestIndexerTestReadsFailures(t *testing.T) {
 		{"id": 1, "isValid": true, "validationFailures": []any{}},
 		{"id": 2, "isValid": false, "validationFailures": []map[string]any{{"propertyName": "ApiKey", "errorMessage": "Invalid API Key"}}},
 	})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	out := mustCall(t, cs, "indexer_test", nil)
 	results := rowsOf(out["results"])
@@ -633,8 +615,7 @@ func TestFirstLineAndCommandDone(t *testing.T) {
 	}
 }
 
-// dirs answers Sonarr's folder listing for a parent folder, and its video
-// file listing for any folder in it.
+// dirs answers Sonarr's folder listing for a parent folder, and its video file listing for any folder in it.
 func dirs(t *testing.T, f *fakeServer, parent string, folders map[string]int) {
 	t.Helper()
 
@@ -659,8 +640,7 @@ func dirs(t *testing.T, f *fakeServer, parent string, folders map[string]int) {
 	})
 }
 
-// rootFolder answers the root folder list with the folders Sonarr does not
-// know as a series.
+// rootFolder answers the root folder list with the folders Sonarr does not know as a series.
 //
 //nolint:unparam // the path is the library's, and named at each call for what it is
 func rootFolder(t *testing.T, f *fakeServer, path string, accessible bool, unmapped ...string) {
@@ -675,8 +655,7 @@ func rootFolder(t *testing.T, f *fakeServer, path string, accessible bool, unmap
 	})
 }
 
-// A folder renamed outside Sonarr shows up from both sides: the series has
-// lost its folder, and the folder belongs to no series. Both name the same
+// A folder renamed outside Sonarr shows up from both sides: the series has lost its folder, and the folder belongs to no series. Both name the same
 // fix, and neither offers to add the show again.
 func TestAuditFoldersRenamed(t *testing.T) {
 	t.Parallel()
@@ -693,7 +672,7 @@ func TestAuditFoldersRenamed(t *testing.T) {
 	dirs(t, f, "/tv", map[string]int{"Firefly": 6, "Cowboy Bebop (1998)": 2, "The Expanse": 3})
 	f.answer(t, "GET /api/v3/episodefile", []any{})
 	f.answer(t, "GET /api/v3/episode", []any{})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	missing := mustCall(t, cs, "audit_missing_folders", nil)
 	if got := problems(missing); !slices.Equal(got, []string{"series folder renamed", "series folder missing"}) {
@@ -729,8 +708,7 @@ func TestAuditFoldersRenamed(t *testing.T) {
 	}
 }
 
-// A root folder Sonarr can read that holds none of its series is one
-// finding, not one per series: a drive that is not mounted.
+// A root folder Sonarr can read that holds none of its series is one finding, not one per series: a drive that is not mounted.
 func TestAuditFoldersEmptyRoot(t *testing.T) {
 	t.Parallel()
 
@@ -741,7 +719,7 @@ func TestAuditFoldersEmptyRoot(t *testing.T) {
 	)
 	rootFolder(t, f, "/tv", true)
 	dirs(t, f, "/tv", map[string]int{})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	out := mustCall(t, cs, "audit_missing_folders", nil)
 	if got := problems(out); !slices.Equal(got, []string{"root folder holds none of its series"}) {
@@ -753,8 +731,7 @@ func TestAuditFoldersEmptyRoot(t *testing.T) {
 	}
 }
 
-// A root folder Sonarr cannot read at all says nothing about the series
-// under it: audit_health reports the root folder itself.
+// A root folder Sonarr cannot read at all says nothing about the series under it: audit_health reports the root folder itself.
 func TestAuditFoldersUnreachableRoot(t *testing.T) {
 	t.Parallel()
 
@@ -763,7 +740,7 @@ func TestAuditFoldersUnreachableRoot(t *testing.T) {
 	rootFolder(t, f, "/tv", false)
 	f.answer(t, "GET /api/v3/health", []any{})
 	f.answer(t, "GET /api/v3/diskspace", []any{})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	if out := mustCall(t, cs, "audit_missing_folders", nil); number(out["total_findings"]) != 0 {
 		t.Errorf("audit_missing_folders = %v", out)
@@ -776,10 +753,8 @@ func TestAuditFoldersUnreachableRoot(t *testing.T) {
 	}
 }
 
-// Every kind of finding is a named constant listed in AuditProblems: the
-// live suite checks the seeded library reports each one, and a kind written
-// as a bare string in an audit would slip past that check. These read the
-// package's own source, because that is where the mistake would be.
+// Every kind of finding is a named constant listed in AuditProblems: the live suite checks the seeded library reports each one, and a kind written as
+// a bare string in an audit would slip past that check. These read the package's own source, because that is where the mistake would be.
 func TestFindingKindsAreRegistered(t *testing.T) {
 	t.Parallel()
 
@@ -815,9 +790,8 @@ func TestFindingKindsAreRegistered(t *testing.T) {
 	}
 }
 
-// One audit that cannot run does not take the others' counts with it, and
-// its own is left out rather than read as none: audit_all names it, says
-// why, and counts the rest.
+// One audit that cannot run does not take the others' counts with it, and its own is left out rather than read as none: audit_all names it, says why,
+// and counts the rest.
 func TestAuditAllKeepsWhatRanAndNamesWhatDidNot(t *testing.T) {
 	t.Parallel()
 
@@ -836,7 +810,7 @@ func TestAuditAllKeepsWhatRanAndNamesWhatDidNot(t *testing.T) {
 			writeJSON(t, w, []any{})
 		}
 	})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	out := mustCall(t, cs, "audit_all", nil)
 	if failed := strs(out["failed"]); !slices.Equal(failed, []string{"audit_health"}) {
@@ -862,7 +836,7 @@ func TestAuditProblemsCoverTheAudits(t *testing.T) {
 	t.Parallel()
 
 	registered := map[string]bool{}
-	for _, name := range register(t, Options{Toolsets: []string{"all"}}) {
+	for _, name := range register(t, Options{EnableWrite: true, Toolsets: []string{"all"}}) {
 		if strings.HasPrefix(name, "audit_") && name != "audit_all" {
 			registered[name] = true
 		}
@@ -904,7 +878,7 @@ func TestAuditRuntimeEdges(t *testing.T) {
 		{"id": 3, "seriesId": 1, "seasonNumber": 1, "episodeNumber": 3, "episodeFileId": 13, "runtime": 45, "hasFile": true},
 		{"id": 4, "seriesId": 1, "seasonNumber": 1, "episodeNumber": 4, "episodeFileId": 14, "runtime": 45, "hasFile": true},
 	})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	out := mustCall(t, cs, "audit_runtime", nil)
 	rows := rowsOf(out["findings"])
@@ -926,8 +900,7 @@ func TestAuditRuntimeEdges(t *testing.T) {
 	}
 }
 
-// A video file in a series folder that Sonarr's own scan will not account
-// for: the audit says so rather than guessing why.
+// A video file in a series folder that Sonarr's own scan will not account for: the audit says so rather than guessing why.
 func TestAuditUntrackedFileSonarrIgnores(t *testing.T) {
 	t.Parallel()
 
@@ -945,7 +918,7 @@ func TestAuditUntrackedFileSonarrIgnores(t *testing.T) {
 	})
 	// Sonarr's manual import says nothing about the stray file
 	f.answer(t, "GET /api/v3/manualimport", []any{})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	out := mustCall(t, cs, "audit_untracked_files", nil)
 	if got := problems(out); !slices.Equal(got, []string{"file not tracked"}) {
@@ -956,8 +929,8 @@ func TestAuditUntrackedFileSonarrIgnores(t *testing.T) {
 	}
 }
 
-// Sonarr parses a whole folder to say why it tracks none of the files in it, which is the slow part of this audit: a folder is asked about only
-// while its findings will be listed, and past the limit its untracked files are counted without asking.
+// Sonarr parses a whole folder to say why it tracks none of the files in it, which is the slow part of this audit: a folder is asked about only while
+// its findings will be listed, and past the limit its untracked files are counted without asking.
 func TestAuditUntrackedFilesAsksOnlyAboutWhatItLists(t *testing.T) {
 	t.Parallel()
 
@@ -973,7 +946,7 @@ func TestAuditUntrackedFilesAsksOnlyAboutWhatItLists(t *testing.T) {
 	})
 	f.answer(t, "GET /api/v3/episodefile", []any{})
 	f.answer(t, "GET /api/v3/manualimport", []any{})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	out := mustCall(t, cs, "audit_untracked_files", map[string]any{"limit": 2})
 	if rows := rowsOf(out["findings"]); len(rows) != 2 || text(rows[0]["series"]) != "Firefly" || number(out["total_findings"]) != 6 {
@@ -984,8 +957,7 @@ func TestAuditUntrackedFilesAsksOnlyAboutWhatItLists(t *testing.T) {
 	}
 }
 
-// A talk show typed as a standard series: Sonarr numbers daily shows by air
-// date, and the audit says which ones are set up the other way.
+// A talk show typed as a standard series: Sonarr numbers daily shows by air date, and the audit says which ones are set up the other way.
 func TestAuditSeriesSettingsDaily(t *testing.T) {
 	t.Parallel()
 
@@ -1008,7 +980,7 @@ func TestAuditSeriesSettingsDaily(t *testing.T) {
 		folder := map[string]string{"1": "The Daily Show", "2": "The Late Show"}[r.PathValue("id")]
 		writeJSON(t, w, map[string]any{"folder": folder})
 	})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	out := mustCall(t, cs, "audit_series_settings", nil)
 	if got := problems(out); !slices.Equal(got, []string{"daily show not typed daily"}) {
@@ -1054,7 +1026,7 @@ func TestAuditMissingEpisodesReadsOnlyTheSeasonsItLists(t *testing.T) {
 		writeJSON(t, w, episodes[r.URL.Query().Get("seriesId")])
 	})
 	f.answer(t, "GET /api/v3/queue", page(map[string]any{"id": 9, "seriesId": 1, "episodeId": 13, "status": "downloading"}))
-	cs := session(t, f, Options{Toolsets: []string{"all"}})
+	cs := session(t, f, Options{EnableWrite: true, Toolsets: []string{"all"}})
 
 	out := mustCall(t, cs, "audit_missing_episodes", map[string]any{"limit": 2})
 	rows := rowsOf(out["findings"])
@@ -1083,8 +1055,8 @@ func TestAuditMissingEpisodesReadsOnlyTheSeasonsItLists(t *testing.T) {
 	}
 }
 
-// A library whose folders carry the year under a format that does not: the audit says so once and names the format that makes them, where a finding
-// a folder said the same of every series. A few folders off the format are still listed one by one, and so is a series asked about on its own.
+// A library whose folders carry the year under a format that does not: the audit says so once and names the format that makes them, where a finding a
+// folder said the same of every series. A few folders off the format are still listed one by one, and so is a series asked about on its own.
 func TestAuditSeriesSettingsFormatOffAcrossTheLibrary(t *testing.T) {
 	t.Parallel()
 
@@ -1107,7 +1079,7 @@ func TestAuditSeriesSettingsFormatOffAcrossTheLibrary(t *testing.T) {
 			writeJSON(t, w, map[string]any{"folder": "Show " + r.PathValue("id")})
 		})
 
-		return mustCall(t, session(t, f, Options{}), "audit_series_settings", args)
+		return mustCall(t, session(t, f, Options{EnableWrite: true}), "audit_series_settings", args)
 	}
 	withYear := func(n int) string { return fmt.Sprintf("Show %d (%d)", n, 2000+n) }
 
@@ -1139,8 +1111,7 @@ func TestAuditSeriesSettingsFormatOffAcrossTheLibrary(t *testing.T) {
 	}
 }
 
-// The language audit on files whose audio says nothing: recorded in another
-// language, and recorded as a language Sonarr could not tell.
+// The language audit on files whose audio says nothing: recorded in another language, and recorded as a language Sonarr could not tell.
 func TestAuditLanguageEdges(t *testing.T) {
 	t.Parallel()
 
@@ -1167,7 +1138,7 @@ func TestAuditLanguageEdges(t *testing.T) {
 		{"id": 2, "seriesId": 1, "seasonNumber": 1, "episodeNumber": 2, "episodeFileId": 2, "hasFile": true},
 		{"id": 3, "seriesId": 1, "seasonNumber": 1, "episodeNumber": 3, "episodeFileId": 3, "hasFile": true},
 	})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	out := mustCall(t, cs, "audit_language", nil)
 	// the English one is left alone: nothing says it is not what it claims
@@ -1185,8 +1156,8 @@ func TestAuditLanguageEdges(t *testing.T) {
 }
 
 // The files below their profile's quality cutoff are found in each series' own files, where Sonarr marks each one, and not in Sonarr's Cutoff Unmet
-// list, which is every such episode in the library with its file. What that list leaves out is left out here too: a series that is not monitored,
-// and a file whose episodes are not; and a file holding two episodes is one file.
+// list, which is every such episode in the library with its file. What that list leaves out is left out here too: a series that is not monitored, and
+// a file whose episodes are not; and a file holding two episodes is one file.
 func TestAuditCutoffReadsEachSeriesFiles(t *testing.T) {
 	t.Parallel()
 
@@ -1217,7 +1188,7 @@ func TestAuditCutoffReadsEachSeriesFiles(t *testing.T) {
 	}
 	f.mux.HandleFunc("GET /api/v3/episodefile", func(w http.ResponseWriter, r *http.Request) { writeJSON(t, w, files[r.URL.Query().Get("seriesId")]) })
 	f.mux.HandleFunc("GET /api/v3/episode", func(w http.ResponseWriter, r *http.Request) { writeJSON(t, w, episodes[r.URL.Query().Get("seriesId")]) })
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	out := mustCall(t, cs, "audit_cutoff_unmet", nil)
 	rows := rowsOf(out["findings"])
@@ -1237,9 +1208,8 @@ func TestAuditCutoffReadsEachSeriesFiles(t *testing.T) {
 	}
 }
 
-// A file good enough on quality and short of the custom format score its
-// profile upgrades until: Sonarr's own Cutoff Unmet list is quality alone,
-// so the audit sweeps for these itself.
+// A file good enough on quality and short of the custom format score its profile upgrades until: Sonarr's own Cutoff Unmet list is quality alone, so
+// the audit sweeps for these itself.
 func TestAuditCutoffFormatScore(t *testing.T) {
 	t.Parallel()
 
@@ -1260,7 +1230,7 @@ func TestAuditCutoffFormatScore(t *testing.T) {
 		{"id": 1, "seriesId": 1, "seasonNumber": 1, "episodeNumber": 1, "episodeFileId": 11, "monitored": true, "hasFile": true},
 		{"id": 2, "seriesId": 1, "seasonNumber": 1, "episodeNumber": 2, "episodeFileId": 12, "monitored": true, "hasFile": true},
 	})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	out := mustCall(t, cs, "audit_cutoff_unmet", nil)
 	if got := problems(out); !slices.Equal(got, []string{"below custom format cutoff"}) {
@@ -1276,9 +1246,9 @@ func TestAuditCutoffFormatScore(t *testing.T) {
 	}
 }
 
-// A series with no files is one of five things, each put right a different way: wanted and never fetched, with nothing of it monitored, with files
-// in its folder Sonarr does not track, with no episode Sonarr knows of, or with no air dates. A series with files is not this audit's business, and
-// nor is one that has not aired yet, whether the series list says so or its episodes do.
+// A series with no files is one of five things, each put right a different way: wanted and never fetched, with nothing of it monitored, with files in
+// its folder Sonarr does not track, with no episode Sonarr knows of, or with no air dates. A series with files is not this audit's business, and nor
+// is one that has not aired yet, whether the series list says so or its episodes do.
 func TestAuditNoFilesSaysWhich(t *testing.T) {
 	t.Parallel()
 
@@ -1337,7 +1307,7 @@ func TestAuditNoFilesSaysWhich(t *testing.T) {
 	f.answer(t, "GET /api/v3/queue", page(
 		map[string]any{"id": 1, "seriesId": 6, "episodeId": 61}, map[string]any{"id": 2, "seriesId": 6, "episodeId": 62}, map[string]any{"id": 3, "seriesId": 7, "episodeId": 72},
 	))
-	cs := session(t, f, Options{Toolsets: []string{"all"}})
+	cs := session(t, f, Options{EnableWrite: true, Toolsets: []string{"all"}})
 
 	out := mustCall(t, cs, "audit_no_files", nil)
 	want := []struct{ series, problem, detail, fix string }{
@@ -1394,7 +1364,7 @@ func TestAuditNoFilesReadsOnlyTheSeriesItLists(t *testing.T) {
 	f.answer(t, "GET /api/v3/episode", []map[string]any{{"id": 11, "seasonNumber": 1, "episodeNumber": 1, "monitored": true, "airDateUtc": "2002-09-20T01:00:00Z"}})
 	f.answer(t, "GET /api/v3/filesystem/mediafiles", []any{})
 	f.answer(t, "GET /api/v3/queue", page())
-	cs := session(t, f, Options{Toolsets: []string{"all"}})
+	cs := session(t, f, Options{EnableWrite: true, Toolsets: []string{"all"}})
 
 	out := mustCall(t, cs, "audit_no_files", map[string]any{"limit": 1})
 	if rows := rowsOf(out["findings"]); len(rows) != 1 || text(rows[0]["series"]) != "Firefly" || number(out["total_findings"]) != 3 {
@@ -1410,7 +1380,7 @@ func TestAuditNoFilesReadsOnlyTheSeriesItLists(t *testing.T) {
 	// and a library where every series has files is not asked anything more
 	full := newFakeServer(t)
 	library(t, full, map[string]any{"id": 1, "title": "Has Files", "path": "/tv/Has Files", "statistics": map[string]any{"episodeFileCount": 1}})
-	if out := mustCall(t, session(t, full, Options{Toolsets: []string{"all"}}), "audit_no_files", nil); number(out["total_findings"]) != 0 || number(out["scanned"]) != 1 {
+	if out := mustCall(t, session(t, full, Options{EnableWrite: true, Toolsets: []string{"all"}}), "audit_no_files", nil); number(out["total_findings"]) != 0 || number(out["scanned"]) != 1 {
 		t.Errorf("a library with no series short of files = %v", out)
 	}
 }

@@ -10,8 +10,8 @@ const answerLength = 2000
 
 // handles are the values in an answer that a later call hands back, to a tool here or through it to Sonarr, by the names they are answered under: a
 // path or a folder, a release's guid, a download's id, and an audit's subject, which is a path as often as not. Each has to find the same thing
-// again, so it is answered as Sonarr holds it and not cleaned. A series' title is handed back too, and is cleaned: titles are compared with what
-// does not show taken out (normaliseTitle).
+// again, so it is answered as Sonarr holds it and not cleaned. A series' title is handed back too, and is cleaned: titles are compared with what does
+// not show taken out (normaliseTitle).
 //
 // The last three are Sonarr's own names, and no tool's field: a settings record is answered as a map by the names Sonarr gives its properties, and
 // these are the paths among them, the folder an import list adds series under and the two sides of a remote path mapping.

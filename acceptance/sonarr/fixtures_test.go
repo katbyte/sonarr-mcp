@@ -22,10 +22,8 @@ func release(title string, tvdb, episode int, sizeGB float64, category int) newz
 	}
 }
 
-// catalogue is what the fake indexer offers: Breaking Bad's first season at
-// the quality its profile wants, and at qualities it does not, so a search
-// has something to grab and something to reject; and one episode of Firefly
-// for the RSS feed Sonarr's indexer test reads.
+// catalogue is what the fake indexer offers: Breaking Bad's first season at the quality its profile wants, and at qualities it does not, so a search
+// has something to grab and something to reject; and one episode of Firefly for the RSS feed Sonarr's indexer test reads.
 func catalogue() []newznab.Release {
 	bb := int(breakingBad.TvdbID)
 	return []newznab.Release{
@@ -40,11 +38,9 @@ func catalogue() []newznab.Release {
 	}
 }
 
-// fakeVideo writes a video of black frames and a silent audio track (Sonarr
-// will not import a file without one): minutes long, at frame size (e.g.
-// 1920x1080) - the real resolution, since Sonarr reads the quality's
-// resolution from the video rather than the name. testenv.sh's video() makes
-// the library's files the same way.
+// fakeVideo writes a video of black frames and a silent audio track (Sonarr will not import a file without one): minutes long, at frame size (e.g.
+// 1920x1080) - the real resolution, since Sonarr reads the quality's resolution from the video rather than the name. testenv.sh's video() makes the
+// library's files the same way.
 func fakeVideo(ctx context.Context, path string, minutes int, frame string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o777); err != nil { //nolint:gosec // the container reads it as another user
 		return err

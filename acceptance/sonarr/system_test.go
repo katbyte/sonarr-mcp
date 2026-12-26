@@ -2,10 +2,8 @@
 
 package sonarr_test
 
-// Sonarr about itself: its status, scheduled tasks, backups, logs, updates,
-// health and disks, the file system as it sees it, the languages and
-// translations it offers, the commands it runs, the posters it keeps, and
-// the unversioned endpoints outside /api/v3.
+// Sonarr about itself: its status, scheduled tasks, backups, logs, updates, health and disks, the file system as it sees it, the languages and
+// translations it offers, the commands it runs, the posters it keeps, and the unversioned endpoints outside /api/v3.
 
 import (
 	"bytes"
@@ -93,8 +91,7 @@ func TestLogs(t *testing.T) {
 	if err != nil || !bytes.Contains(text, []byte("|Info|")) {
 		t.Errorf("GetLogFileByFilename(sonarr.txt) = %.200s, %v", text, err)
 	}
-	// a container is updated by replacing its image, so there are no update
-	// logs, but the list answers
+	// a container is updated by replacing its image, so there are no update logs, but the list answers
 	if updates := must(sc.GetLogFileUpdate(ctx)).Answer; len(updates) != 0 {
 		t.Logf("GetLogFileUpdate lists %d files", len(updates))
 	}
@@ -114,9 +111,8 @@ func TestUpdatesHealthAndDisks(t *testing.T) {
 			t.Errorf("a health check = %+v", h)
 		}
 	}
-	// the disks the root folders are on, which in a container may be the
-	// root file system alone: Sonarr leaves out mounts of the kinds it does
-	// not count as disks, which is how a VM shares a host folder
+	// the disks the root folders are on, which in a container may be the root file system alone: Sonarr leaves out mounts of the kinds it does not
+	// count as disks, which is how a VM shares a host folder
 	disks := must(sc.GetDiskSpace(ctx)).Answer
 	if len(disks) == 0 || slices.ContainsFunc(disks, func(d sonarr.DiskSpaceResource) bool { return d.Path == "" || d.TotalSpace < d.FreeSpace }) {
 		t.Errorf("GetDiskSpace = %+v", disks)
@@ -137,8 +133,7 @@ func TestFileSystem(t *testing.T) {
 		t.Fatalf("GetFileSystemMediaFiles = %+v", media)
 	}
 
-	// a file is a file; anything else is answered as a folder, so the
-	// picker gives nothing away about what is not there
+	// a file is a file; anything else is answered as a folder, so the picker gives nothing away about what is not there
 	for path, want := range map[string]string{media[0].Path: "file", "/tv": "folder", "/nowhere": "folder"} {
 		if kind := must(sc.GetFileSystemType(ctx, path)); kind.Type != want {
 			t.Errorf("GetFileSystemType(%s) = %+v, want %s", path, kind.Answer, want)
@@ -210,8 +205,7 @@ func TestCommands(t *testing.T) {
 	if !slices.ContainsFunc(must(sc.GetCommand(ctx)).Answer, func(c sonarr.CommandResource) bool { return c.Id == cmd.Id }) {
 		t.Error("GetCommand does not list the command")
 	}
-	// only a command still waiting to run can be cancelled: one that has run
-	// is a conflict
+	// only a command still waiting to run can be cancelled: one that has run is a conflict
 	if _, err := sc.DeleteCommandById(ctx, cmd.Id); !isStatus(err, http.StatusConflict) {
 		t.Errorf("cancelling a finished command = %v, want a 409", err)
 	}
@@ -250,8 +244,8 @@ func TestCommands(t *testing.T) {
 		t.Errorf("the searches for Chernobyl queued %d downloads, want none", len(queue))
 	}
 
-	// a command with no method of its own is posted by name, and an unknown one is a server error, not a bad request:
-	// CommandController.StartCommand looks the name up with Single, which throws when nothing matches
+	// a command with no method of its own is posted by name, and an unknown one is a server error, not a bad request: CommandController.StartCommand
+	// looks the name up with Single, which throws when nothing matches
 	if health := runCommand(ctx, t, "CheckHealth"); health.Name != "CheckHealth" || health.Status != sonarr.CommandStatusCompleted {
 		t.Errorf("CheckHealth = %+v", health)
 	}
@@ -260,8 +254,8 @@ func TestCommands(t *testing.T) {
 	}
 }
 
-// The calendar takes its tags as one comma-joined string, which the client holds as a list of tag ids: tags no series has leave the calendar
-// empty, and Firefly's tag shows Firefly's episodes and no other's.
+// The calendar takes its tags as one comma-joined string, which the client holds as a list of tag ids: tags no series has leave the calendar empty,
+// and Firefly's tag shows Firefly's episodes and no other's.
 func TestCalendarByTag(t *testing.T) {
 	ctx := skipUnlessUp(t)
 

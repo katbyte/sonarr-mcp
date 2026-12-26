@@ -21,17 +21,13 @@ import (
 
 // The library's series, read once and matched against in process.
 //
-// Sonarr answers every series in one call, so a name is matched against the
-// whole library rather than asking Sonarr to search: every tool that takes a
-// series takes a title as readily as an id, and the matching has to be the
-// same everywhere and has to say so when a title is ambiguous rather than
+// Sonarr answers every series in one call, so a name is matched against the whole library rather than asking Sonarr to search: every tool that takes
+// a series takes a title as readily as an id, and the matching has to be the same everywhere and has to say so when a title is ambiguous rather than
 // quietly picking one of "The Office" (2001) and "The Office" (2005).
 
-// seriesIndexTTL is how long a read of the library is trusted. A write through
-// this server drops it at once; the TTL is for changes made anywhere else -
-// Sonarr's own web interface, an import list - and a name the index cannot
-// place is looked for again in a fresh read regardless, so a show added a
-// minute ago still resolves.
+// seriesIndexTTL is how long a read of the library is trusted. A write through this server drops it at once; the TTL is for changes made anywhere
+// else - Sonarr's own web interface, an import list - and a name the index cannot place is looked for again in a fresh read regardless, so a show
+// added a minute ago still resolves.
 const seriesIndexTTL = 2 * time.Minute
 
 type seriesIndex struct {
@@ -39,8 +35,8 @@ type seriesIndex struct {
 	read   time.Time
 }
 
-// seriesEntry is what the index keeps of a series: what a name is matched against. A large library read whole is tens of megabytes, and a match
-// reads its series again anyway.
+// seriesEntry is what the index keeps of a series: what a name is matched against. A large library read whole is tens of megabytes, and a match reads
+// its series again anyway.
 type seriesEntry struct {
 	ID       sonarr.SeriesID
 	Title    string
@@ -77,8 +73,7 @@ func (c *seriesCache) invalidate() {
 	c.idx = nil
 }
 
-// get returns the index, reading the library when there is none, it has gone
-// stale, or fresh is set.
+// get returns the index, reading the library when there is none, it has gone stale, or fresh is set.
 func (c *seriesCache) get(ctx context.Context, client *sonarr.Client, fresh bool) (*seriesIndex, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -117,10 +112,8 @@ func (c *seriesCache) read(ctx context.Context, client *sonarr.Client) ([]sonarr
 	return all, nil
 }
 
-// allSeries returns every series in the library, sorted by title, read
-// fresh: a list reports each series' statistics, which Sonarr changes on its
-// own as downloads import, so the cached read is only for resolving names.
-// The fresh read replaces the cached one.
+// allSeries returns every series in the library, sorted by title, read fresh: a list reports each series' statistics, which Sonarr changes on its own
+// as downloads import, so the cached read is only for resolving names. The fresh read replaces the cached one.
 func (r *registry) allSeries(ctx context.Context) ([]sonarr.SeriesResource, error) {
 	c := r.seriesCache()
 	c.mu.Lock()
@@ -177,12 +170,9 @@ func (m seriesMatch) String() string {
 	return fmt.Sprintf("%s (%d) [id %d, tvdb %d]", m.Title, m.Year, m.ID, m.TvdbID)
 }
 
-// resolveSeries finds the one series a reference names: a Sonarr id, a
-// provider id (tvdb:78874, imdb:tt0303461, tmdb:1437), or a title, with or
-// without its year ("Firefly", "firefly (2002)", "Firefly 2002"). A title
-// matches the series title, any of Sonarr's alternate and scene titles, or,
-// failing an exact match, a series whose title starts every one of its
-// words. More than one match is an error listing them, never a guess.
+// resolveSeries finds the one series a reference names: a Sonarr id, a provider id (tvdb:78874, imdb:tt0303461, tmdb:1437), or a title, with or
+// without its year ("Firefly", "firefly (2002)", "Firefly 2002"). A title matches the series title, any of Sonarr's alternate and scene titles, or,
+// failing an exact match, a series whose title starts every one of its words. More than one match is an error listing them, never a guess.
 func (r *registry) resolveSeries(ctx context.Context, ref string) (*sonarr.SeriesResource, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
@@ -202,8 +192,7 @@ func (r *registry) resolveSeries(ctx context.Context, ref string) (*sonarr.Serie
 		case err != nil:
 			return nil, err
 		case found != nil:
-			// the index names it; the series itself is read now, since its
-			// statistics and settings may have changed since the index was
+			// the index names it; the series itself is read now, since its statistics and settings may have changed since the index was
 			return r.seriesByID(ctx, found.ID)
 		}
 	}
@@ -216,8 +205,7 @@ var (
 	yearSuffix  = regexp.MustCompile(`^(.*?)\s*\(?((?:19|20)\d\d)\)?$`)
 )
 
-// match finds ref in the index: nil, nil when nothing matches, an error when
-// more than one series does.
+// match finds ref in the index: nil, nil when nothing matches, an error when more than one series does.
 func (idx *seriesIndex) match(ref string) (*seriesEntry, error) {
 	if m := providerRef.FindStringSubmatch(ref); m != nil {
 		return idx.matchProvider(strings.ToLower(m[1]), m[2])
@@ -238,8 +226,7 @@ func (idx *seriesIndex) match(ref string) (*seriesEntry, error) {
 		hit := false
 		for _, n := range names {
 			n = normaliseTitle(n)
-			// a title that itself ends in a year ("Doctor Who (2005)") is
-			// matched whole before the year is taken as a filter
+			// a title that itself ends in a year ("Doctor Who (2005)") is matched whole before the year is taken as a filter
 			if n == whole || n == want && (year == 0 || s.Year == year) {
 				hit = true
 				break
@@ -306,9 +293,8 @@ func alternateTitles(s *sonarr.SeriesResource) []string {
 	return out
 }
 
-// wordPrefixes reports whether every word of want starts a different word of
-// have, in order: "sev" finds "Severance", "star trek next" finds "Star Trek:
-// The Next Generation".
+// wordPrefixes reports whether every word of want starts a different word of have, in order: "sev" finds "Severance", "star trek next" finds "Star
+// Trek: The Next Generation".
 func wordPrefixes(want, have string) bool {
 	ws, hs := strings.Fields(want), strings.Fields(have)
 	if len(ws) == 0 {
@@ -328,10 +314,9 @@ func wordPrefixes(want, have string) bool {
 	return true
 }
 
-// normaliseTitle folds a title to the form names are compared in: lower case,
-// accents dropped, "&" read as "and", punctuation as spaces, and single spaces.
-// What does not show is taken out first, as it is from the titles a tool
-// answers, so a title handed back as it was answered names the same series.
+// normaliseTitle folds a title to the form names are compared in: lower case, accents dropped, "&" read as "and", punctuation as spaces, and single
+// spaces. What does not show is taken out first, as it is from the titles a tool answers, so a title handed back as it was answered names the same
+// series.
 func normaliseTitle(s string) string {
 	s = strings.ReplaceAll(strings.ToLower(outside.Text(s, 0)), "&", " and ")
 	var b strings.Builder

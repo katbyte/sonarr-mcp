@@ -10,10 +10,8 @@ import (
 	"time"
 )
 
-// libraryOfOne is a canned Sonarr that keeps what it is sent: one series, its
-// tags and seasons as last written, and the tags made. A read of the series
-// takes a moment, as a real one does, so calls made at once all read before
-// any of them writes.
+// libraryOfOne is a canned Sonarr that keeps what it is sent: one series, its tags and seasons as last written, and the tags made. A read of the
+// series takes a moment, as a real one does, so calls made at once all read before any of them writes.
 type libraryOfOne struct {
 	mu      sync.Mutex
 	tags    []int
@@ -94,18 +92,16 @@ func (l *libraryOfOne) serve(t *testing.T, f *fakeServer) {
 	f.answer(t, "GET /api/v3/qualityprofile", []any{})
 }
 
-// A turn's calls run at once, and an edit of a series sends the whole record
-// back: eight calls each adding a tag to one series must leave it with eight
-// tags, where each sending the tags as it found them would leave one. The
-// same tag asked for by two of them is made once, and a season's flag changed
-// beside them is not put back by an edit that read the series before it.
+// A turn's calls run at once, and an edit of a series sends the whole record back: eight calls each adding a tag to one series must leave it with
+// eight tags, where each sending the tags as it found them would leave one. The same tag asked for by two of them is made once, and a season's flag
+// changed beside them is not put back by an edit that read the series before it.
 func TestEditsOfOneSeriesTakeTurns(t *testing.T) {
 	t.Parallel()
 
 	lib := &libraryOfOne{seasons: map[int]bool{1: true, 2: true}}
 	f := newFakeServer(t)
 	lib.serve(t, f)
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	const edits = 8
 	var wg sync.WaitGroup

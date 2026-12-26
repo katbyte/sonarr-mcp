@@ -9,17 +9,14 @@ import (
 	"time"
 )
 
-// A library of thousands of series, which no seeded Sonarr is: the list
-// pages through all of it, a title is found among it, and an audit that
-// reads every series' files and episodes reads them several at a time -
-// each once, never more at once than it is meant to, and with nothing lost
-// or counted twice on the way.
+// A library of thousands of series, which no seeded Sonarr is: the list pages through all of it, a title is found among it, and an audit that reads
+// every series' files and episodes reads them several at a time - each once, never more at once than it is meant to, and with nothing lost or counted
+// twice on the way.
 func TestALibraryOfThousands(t *testing.T) {
 	t.Parallel()
 
 	const count = 3000
-	// five files run twice as long as their episodes, spread through the
-	// library so that a series dropped anywhere in it shows
+	// five files run twice as long as their episodes, spread through the library so that a series dropped anywhere in it shows
 	long := map[int]bool{1: true, 500: true, 1499: true, 2222: true, count: true}
 
 	series := make([]map[string]any, 0, count)
@@ -35,8 +32,7 @@ func TestALibraryOfThousands(t *testing.T) {
 	f.answer(t, "GET /api/v3/qualityprofile", []any{map[string]any{"id": 1, "name": "HD-1080p"}})
 	f.answer(t, "GET /api/v3/tag", []any{})
 
-	// what Sonarr takes to answer is taken here too, so reads made one after
-	// another and reads made side by side are told apart
+	// what Sonarr takes to answer is taken here too, so reads made one after another and reads made side by side are told apart
 	var inFlight, most, fileReads, episodeReads atomic.Int32
 	slow := func(reads *atomic.Int32, answer func(id int) any) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
@@ -66,7 +62,7 @@ func TestALibraryOfThousands(t *testing.T) {
 	f.mux.HandleFunc("GET /api/v3/episode", slow(&episodeReads, func(id int) any {
 		return []map[string]any{{"id": id, "seriesId": id, "seasonNumber": 1, "episodeNumber": 1, "episodeFileId": id, "runtime": 45, "hasFile": true}}
 	}))
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	// the list, a page at a time to its end
 	seen, offset, pages := 0, 0, 0
@@ -104,15 +100,13 @@ func TestALibraryOfThousands(t *testing.T) {
 	if got := most.Load(); got < 2 || got > auditWorkers {
 		t.Errorf("the audit made %d reads at once at most, want several and no more than %d", got, auditWorkers)
 	}
-	// one after another, six thousand reads of two milliseconds are twelve
-	// seconds before anything else; side by side they are a fraction of it
+	// one after another, six thousand reads of two milliseconds are twelve seconds before anything else; side by side they are a fraction of it
 	if took > 8*time.Second {
 		t.Errorf("the audit took %s over %d series", took.Round(time.Millisecond), count)
 	}
 	t.Logf("audit_runtime over %d series: %s, %d reads at once at most", count, took.Round(time.Millisecond), most.Load())
 
-	// asked again, a new call reads again: nothing is kept between calls that
-	// could go stale
+	// asked again, a new call reads again: nothing is kept between calls that could go stale
 	mustCall(t, cs, "audit_runtime", map[string]any{"limit": 1})
 	if fileReads.Load() != 2*count {
 		t.Errorf("a second audit read %d series' files in all, want it to read them afresh", fileReads.Load())

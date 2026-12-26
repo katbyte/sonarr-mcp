@@ -1,9 +1,13 @@
 package tools
 
-import "github.com/katbyte/sonarr-mcp/sdk/sonarr"
+import (
+	"time"
 
-// The records the audits read for every series, with only what an audit looks at. A whole library is hundreds of thousands of episodes and files,
-// and an episode's summary alone is half of what Sonarr sends for it, so reading the rest leaves most of the memory an audit held unused.
+	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
+)
+
+// The records the audits read and keep for every series, with only what an audit looks at. A whole library is hundreds of thousands of episodes and
+// files, and Sonarr's own form of each takes over twice the memory, most of it fields no audit reads.
 
 // auditEpisode is an episode with only what the audits read of it.
 type auditEpisode struct {
@@ -19,11 +23,9 @@ type auditEpisode struct {
 	SeasonNumber   int                  `json:"seasonNumber,omitempty"`
 }
 
-func (e *auditEpisode) record() sonarr.EpisodeResource {
-	return sonarr.EpisodeResource{
-		AirDate: e.AirDate, AirDateUtc: e.AirDateUtc, EpisodeFileId: e.EpisodeFileID, EpisodeNumber: e.EpisodeNumber, HasFile: e.HasFile, Id: e.ID,
-		LastSearchTime: e.LastSearchTime, Monitored: e.Monitored, Runtime: e.Runtime, SeasonNumber: e.SeasonNumber,
-	}
+// aired reports whether the episode has aired.
+func (e *auditEpisode) aired(now time.Time) bool {
+	return airedBy(e.AirDateUtc, e.AirDate, now)
 }
 
 // auditFile is an episode file with only what the audits read of it.
@@ -43,16 +45,4 @@ type auditMedia struct {
 	AudioLanguages string `json:"audioLanguages,omitempty"`
 	Resolution     string `json:"resolution,omitempty"`
 	RunTime        string `json:"runTime,omitempty"`
-}
-
-func (f *auditFile) record() sonarr.EpisodeFileResource {
-	out := sonarr.EpisodeFileResource{
-		CustomFormatScore: f.CustomFormatScore, Id: f.ID, Languages: f.Languages, Path: f.Path, Quality: f.Quality, QualityCutoffNotMet: f.QualityCutoffNotMet,
-		SeasonNumber: f.SeasonNumber,
-	}
-	if m := f.MediaInfo; m != nil {
-		out.MediaInfo = &sonarr.MediaInfoResource{AudioLanguages: m.AudioLanguages, Resolution: m.Resolution, RunTime: m.RunTime}
-	}
-
-	return out
 }

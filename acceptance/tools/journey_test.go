@@ -15,8 +15,7 @@ import (
 	"github.com/katbyte/sonarr-mcp/lib/testenv"
 )
 
-// Journeys: whole sessions the way a model drives them - the overview, the
-// worklist, the fix the finding names, and the audit again to see it gone.
+// Journeys: whole sessions the way a model drives them - the overview, the worklist, the fix the finding names, and the audit again to see it gone.
 // Each leaves the library as it found it.
 
 // auditCount is how many findings audit_all counts for an audit.
@@ -33,8 +32,7 @@ func auditCount(t *testing.T, name string, args map[string]any) int {
 	return 0
 }
 
-// From the overview to a series whose type is wrong, fixed with the tool the
-// finding names.
+// From the overview to a series whose type is wrong, fixed with the tool the finding names.
 func TestJourneyWrongSeriesType(t *testing.T) {
 	before := auditCount(t, "audit_series_settings", nil)
 	if before == 0 {
@@ -60,8 +58,7 @@ func TestJourneyWrongSeriesType(t *testing.T) {
 	}
 }
 
-// A missing episode, found and downloaded: the audit's gap, a search, the
-// download completing, and one fewer missing.
+// A missing episode, found and downloaded: the audit's gap, a search, the download completing, and one fewer missing.
 func TestJourneyMissingEpisode(t *testing.T) {
 	missing := only(t, call(t, "audit_missing_episodes", map[string]any{"series": firefly.Title}), "subject", "season 1")
 	if !strings.Contains(acctest.Str(missing["detail"]), "S01E08") {
@@ -108,8 +105,7 @@ func TestJourneyMissingEpisode(t *testing.T) {
 	}
 }
 
-// Files deleted behind Sonarr's back: the missing files audit finds them,
-// a rescan drops the records, and the episode is missing again - which the
+// Files deleted behind Sonarr's back: the missing files audit finds them, a rescan drops the records, and the episode is missing again - which the
 // missing episodes audit then finds instead.
 func TestJourneyFilesGoneFromDisk(t *testing.T) {
 	skipUnlessReady(t)
@@ -141,8 +137,7 @@ func TestJourneyFilesGoneFromDisk(t *testing.T) {
 	}
 }
 
-// Naming, from the audit to the renames: Cowboy Bebop's colon became a dash
-// in the format, so its files are renamed to match.
+// Naming, from the audit to the renames: Cowboy Bebop's colon became a dash in the format, so its files are renamed to match.
 func TestJourneyRenameToFormat(t *testing.T) {
 	skipUnlessReady(t)
 
@@ -176,8 +171,7 @@ func TestJourneyRenameToFormat(t *testing.T) {
 	}
 }
 
-// A continuing series set to ignore new seasons: the monitoring audit, and
-// the setting it names.
+// A continuing series set to ignore new seasons: the monitoring audit, and the setting it names.
 func TestJourneyMonitorNewSeasons(t *testing.T) {
 	f := only(t, call(t, "audit_monitoring", nil), "series", severance.Title)
 	if !strings.Contains(acctest.Str(f["fix"]), "monitor_new_items all") {
@@ -197,8 +191,7 @@ func TestJourneyMonitorNewSeasons(t *testing.T) {
 	})
 	latest := findings(t, call(t, "audit_monitoring", nil), "series", severance.Title)
 	if len(latest) != 1 || acctest.Str(latest[0]["problem"]) != "latest season not monitored" {
-		// Severance may have a third season listed by now, in which case the
-		// latest is not the one unmonitored here
+		// Severance may have a third season listed by now, in which case the latest is not the one unmonitored here
 		if len(latest) != 0 || !hasSeason(t, severance.Title, 3) {
 			t.Errorf("with season 2 unmonitored = %v", latest)
 		}
@@ -218,8 +211,7 @@ func hasSeason(t *testing.T, series string, season int) bool {
 	return false
 }
 
-// A folder renamed outside Sonarr: the series has lost its folder, the
-// folder belongs to no series, and both audits name the same fix - point the
+// A folder renamed outside Sonarr: the series has lost its folder, the folder belongs to no series, and both audits name the same fix - point the
 // series at it, rather than add the show a second time.
 func TestJourneyFolderRenamed(t *testing.T) {
 	skipUnlessReady(t)
@@ -274,8 +266,7 @@ func TestJourneyFolderRenamed(t *testing.T) {
 	restored = true
 }
 
-// hasFile waits for an episode of Breaking Bad's first season to have a
-// file, having Sonarr look at its download clients as it waits.
+// hasFile waits for an episode of Breaking Bad's first season to have a file, having Sonarr look at its download clients as it waits.
 func hasFile(t *testing.T, episode string) {
 	t.Helper()
 
@@ -295,8 +286,7 @@ func hasFile(t *testing.T, episode string) {
 	t.Fatalf("%s never had a file. The queue: %v\nthe log: %v", episode, queue["downloads"], log["entries"])
 }
 
-// dropFiles deletes the files Breaking Bad has for an episode, so a journey
-// leaves the series with none, as it found it.
+// dropFiles deletes the files Breaking Bad has for an episode, so a journey leaves the series with none, as it found it.
 func dropFiles(episode string) {
 	files, err := invoke("file_list", map[string]any{"series": breakingBad.Title, "season": 1})
 	if err != nil {
@@ -309,14 +299,12 @@ func dropFiles(episode string) {
 	}
 }
 
-// A download Sonarr cannot import, dealt with the way its finding says: it is
-// taken out of the queue and blocklisted, the episode is searched for again,
-// and a different release comes in from a second indexer the journey adds.
+// A download Sonarr cannot import, dealt with the way its finding says: it is taken out of the queue and blocklisted, the episode is searched for
+// again, and a different release comes in from a second indexer the journey adds.
 func TestJourneyStuckDownloadReplaced(t *testing.T) {
 	const episode, other = "S01E04", "Alternate Indexer"
 
-	// (the other release is not called -OTHER: Sonarr takes a file ending
-	// -other, -trailer or -sample for an extra, and passes over it)
+	// (the other release is not called -OTHER: Sonarr takes a file ending -other, -trailer or -sample for an extra, and passes over it)
 	second, err := fakes.AddIndexer("alternate", release("Breaking.Bad.S01E04.Cancer.Man.1080p.WEB-DL.DD5.1.H.264-ALT", breakingBad.TvdbID, 1, 4, 1.5, newznab.CategoryTVHD))
 	if err != nil {
 		t.Fatal(err)
@@ -342,8 +330,7 @@ func TestJourneyStuckDownloadReplaced(t *testing.T) {
 		"settings": map[string]any{"baseUrl": second.URL(), "apiPath": "/api", "apiKey": testenv.FakeKey, "categories": []any{5030, 5040}},
 	})
 
-	// both indexers have the episode at the quality the profile wants; the
-	// first one's release is the one grabbed, and it comes down as a sample
+	// both indexers have the episode at the quality the profile wants; the first one's release is the one grabbed, and it comes down as a sample
 	found := acctest.Rows(t, call(t, "release_search", map[string]any{"series": breakingBad.Title, "episode": episode})["releases"], "releases")
 	first := found[slices.IndexFunc(found, func(r map[string]any) bool { return strings.HasSuffix(acctest.Str(r["title"]), "-FAKE") })]
 	if !acctest.BoolOf(first["approved"]) || len(found) != 2 {
@@ -375,8 +362,7 @@ func TestJourneyStuckDownloadReplaced(t *testing.T) {
 		t.Fatalf("the release is not blocklisted: %v", blocked)
 	}
 
-	// searched for again, Sonarr passes over the one it was told to refuse
-	// and takes the other indexer's
+	// searched for again, Sonarr passes over the one it was told to refuse and takes the other indexer's
 	search := call(t, "episode_search", map[string]any{"series": breakingBad.Title, "episodes": []any{episode}})
 	if q := acctest.Rows(t, search["queued"], "queued"); len(q) != 1 || !strings.HasSuffix(acctest.Str(q[0]["title"]), "-ALT") || acctest.Str(q[0]["indexer"]) != other {
 		t.Fatalf("what the second search queued = %v", search["queued"])
@@ -397,8 +383,8 @@ func TestJourneyStuckDownloadReplaced(t *testing.T) {
 	}
 }
 
-// A file below its profile's cutoff, upgraded: the audit names the episode,
-// a search brings a better release in, and Sonarr replaces the file with it.
+// A file below its profile's cutoff, upgraded: the audit names the episode, a search brings a better release in, and Sonarr replaces the file with
+// it.
 func TestJourneyQualityUpgrade(t *testing.T) {
 	const episode = "S01E06"
 
@@ -425,8 +411,7 @@ func TestJourneyQualityUpgrade(t *testing.T) {
 		t.Fatalf("the file to upgrade = %v", had)
 	}
 
-	// the audit names the file, and what stands in the way of replacing it:
-	// the profile does not upgrade, so a search brings nothing in
+	// the audit names the file, and what stands in the way of replacing it: the profile does not upgrade, so a search brings nothing in
 	below := only(t, call(t, "audit_cutoff_unmet", map[string]any{"series": breakingBad.Title}), "series", breakingBad.Title)
 	if !strings.Contains(acctest.Str(below["detail"]), episode+" SDTV") || !strings.Contains(acctest.Str(below["detail"]), "Upgrades Allowed off") || !strings.Contains(acctest.Str(below["fix"]), "profile_edit") || !strings.Contains(acctest.Str(below["fix"]), "episode_search") {
 		t.Fatalf("the file below cutoff = %v", below)
@@ -487,10 +472,8 @@ func findAll(rows []map[string]any, field, value string) []map[string]any {
 	return out
 }
 
-// The torrent path, end to end, with no usenet in it: a Torznab indexer and a
-// torrent blackhole added with the tools, a release found on the one and
-// grabbed, its .torrent handed to the other, and what that "downloads"
-// imported.
+// The torrent path, end to end, with no usenet in it: a Torznab indexer and a torrent blackhole added with the tools, a release found on the one and
+// grabbed, its .torrent handed to the other, and what that "downloads" imported.
 func TestJourneyTorrentDownload(t *testing.T) {
 	const episode, tracker, client = "S01E07", "Torrent Indexer", "Torrent Blackhole"
 	const title = "Breaking.Bad.S01E07.A.No.Rough.Stuff.Type.Deal.1080p.WEB-DL.DD5.1.H.264-TORRENT"

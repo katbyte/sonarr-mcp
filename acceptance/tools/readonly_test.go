@@ -17,9 +17,9 @@ import (
 	"github.com/katbyte/sonarr-mcp/tools"
 )
 
-// A tool that changes nothing must call nothing that changes Sonarr, or --read-only, which loads only those tools, could be got round
-// through one of them. Every request the suite's client sends is recorded, and each one a read-only tool sent is looked up in the client's
-// own table of operations, which says of each whether it changes nothing.
+// A tool that changes nothing must call nothing that changes Sonarr, or a session without --enable-write, which loads only those tools, could be got
+// round through one of them. Every request the suite's client sends is recorded, and each one a read-only tool sent is looked up in the client's own
+// table of operations, which says of each whether it changes nothing.
 var readOnly = struct {
 	mu sync.Mutex
 	// calls is every request the client has sent
@@ -34,8 +34,8 @@ var readOnly = struct {
 	excused map[string]bool
 }{wrote: map[string][]string{}, excused: map[string]bool{}}
 
-// changesNothing are the operations a read-only tool may send although they are not reads, each with why. A provider's test is a POST of
-// its settings, which Sonarr tries the way its Test button does and saves nothing of.
+// changesNothing are the operations a read-only tool may send although they are not reads, each with why. A provider's test is a POST of its
+// settings, which Sonarr tries the way its Test button does and saves nothing of.
 var changesNothing = map[string]string{
 	"PostIndexerTest":           "an indexer's settings tried, nothing saved",
 	"PostIndexerTestAll":        "every indexer tried, nothing saved",
@@ -49,7 +49,7 @@ var changesNothing = map[string]string{
 
 // learnReadOnly reads which tools change nothing and which operations are reads, before the first tool is called.
 func learnReadOnly() error {
-	listed, err := tools.Describe(tools.Options{Toolsets: []string{"all"}, EnableDelete: true})
+	listed, err := tools.Describe(tools.Options{Toolsets: []string{"all"}, EnableWrite: true, EnableDelete: true})
 	if err != nil {
 		return err
 	}
@@ -76,8 +76,8 @@ func learnReadOnly() error {
 // sentSoFar is how many requests the client has sent, to tell a tool's own from the ones before it.
 func sentSoFar() int { return len(readOnly.calls.Seen()) }
 
-// checkReadOnly notes any operation a read-only tool sent since from that changes Sonarr. A request no operation names is judged by its
-// method, which a GET alone passes.
+// checkReadOnly notes any operation a read-only tool sent since from that changes Sonarr. A request no operation names is judged by its method, which
+// a GET alone passes.
 func checkReadOnly(name string, from int) {
 	if !readOnly.tools[name] {
 		return
@@ -104,8 +104,8 @@ func checkReadOnly(name string, from int) {
 	}
 }
 
-// readOnlyReport says which read-only tools sent an operation that changes Sonarr, and whether any read-only tool was seen to send anything.
-// A whole run also names each operation in changesNothing that no read-only tool sent, so the list cannot go stale.
+// readOnlyReport says which read-only tools sent an operation that changes Sonarr, and whether any read-only tool was seen to send anything. A whole
+// run also names each operation in changesNothing that no read-only tool sent, so the list cannot go stale.
 func readOnlyReport() string {
 	readOnly.mu.Lock()
 	defer readOnly.mu.Unlock()

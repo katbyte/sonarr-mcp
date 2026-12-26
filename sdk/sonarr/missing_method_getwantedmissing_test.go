@@ -93,8 +93,7 @@ func TestOperationGetWantedMissing(t *testing.T) {
 func TestOperationGetWantedMissingComplete(t *testing.T) {
 	t.Parallel()
 
-	// the three ways a walk ends: the total is reached, an empty page when the
-	// server reports no total, and a page shorter than the limit
+	// the ways a walk ends: the total is reached, an empty page whatever the total says, and a page shorter than the limit
 	for _, tc := range []struct {
 		name         string
 		total, pages int
@@ -104,6 +103,8 @@ func TestOperationGetWantedMissingComplete(t *testing.T) {
 	}{
 		{"total reached", 2, 9, GetWantedMissingOptions{PageSize: new(1)}, 2, []string{"1", "2"}},
 		{"empty page", 0, 2, GetWantedMissingOptions{PageSize: new(1)}, 2, []string{"1", "2", "3"}},
+		{"total past the end", 6, 1, GetWantedMissingOptions{PageSize: new(2)}, 1, []string{"1", "2"}},
+		{"capped page", 3, 9, GetWantedMissingOptions{PageSize: new(2)}, 3, []string{"1", "2", "3"}},
 		{"short page", 0, 9, GetWantedMissingOptions{PageSize: new(2)}, 1, []string{"1"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

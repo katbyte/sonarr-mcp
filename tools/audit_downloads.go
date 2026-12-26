@@ -12,22 +12,18 @@ import (
 )
 
 const (
-	// importWaitHours is how long a finished download may wait to import
-	// before it counts as stuck: Sonarr checks the clients every minute, so
-	// an hour is sixty chances.
+	// importWaitHours is how long a finished download may wait to import before it counts as stuck: Sonarr checks the clients every minute, so an
+	// hour is sixty chances.
 	importWaitHours = 1
-	// notStartingHours is how long a download may sit queued in the client
-	// without a byte arriving before it counts as stuck.
+	// notStartingHours is how long a download may sit queued in the client without a byte arriving before it counts as stuck.
 	notStartingHours = 24
 	// failedDays is how far back audit_failed_downloads looks.
 	failedDays = 30
-	// lostGrabHours is how long a grab may go without Sonarr hearing of it
-	// again before it counts as lost.
+	// lostGrabHours is how long a grab may go without Sonarr hearing of it again before it counts as lost.
 	lostGrabHours = 6
 )
 
-// auditStuckDownloads looks at every download in the queue for the ones a
-// person has to deal with.
+// auditStuckDownloads looks at every download in the queue for the ones a person has to deal with.
 func (r *registry) auditStuckDownloads(ctx context.Context, s *snapshot, limit int) (auditOut, error) {
 	queue, err := r.queueAll(ctx)
 	if err != nil {
@@ -60,21 +56,18 @@ func (r *registry) auditStuckDownloads(ctx context.Context, s *snapshot, limit i
 		} else if q.ErrorMessage != "" {
 			detail += ": " + q.ErrorMessage
 		}
-		// a download's subject is its release's name, which an indexer wrote:
-		// cleaned here, since a subject is otherwise a path and left alone
+		// a download's subject is its release's name, which an indexer wrote: cleaned here, since a subject is otherwise a path and left alone
 		out.report(limit, finding{Series: row.Series, SeriesID: q.SeriesId, Subject: outside.Text(subject, answerLength), Problem: problem, Detail: detail, Fix: fix})
 	}
 
 	return out, nil
 }
 
-// stuckProblem says what, if anything, is wrong with a download, and what to
-// do about it.
+// stuckProblem says what, if anything, is wrong with a download, and what to do about it.
 func stuckProblem(q *sonarr.QueueResource, age time.Duration) (problem, fix string) {
 	remove := "queue_remove with blocklist, so Sonarr grabs a different release"
 	switch {
-	// a finished download Sonarr has tried to import and could not: blocked
-	// outright, or left pending with a warning (a sample, nothing it can
+	// a finished download Sonarr has tried to import and could not: blocked outright, or left pending with a warning (a sample, nothing it can
 	// match), which is where Sonarr 4 leaves most of them
 	case q.TrackedDownloadState == sonarr.TrackedDownloadStateImportBlocked,
 		q.TrackedDownloadState == sonarr.TrackedDownloadStateImportPending && q.TrackedDownloadStatus != sonarr.TrackedDownloadStatusOk:
@@ -99,8 +92,7 @@ func stuckProblem(q *sonarr.QueueResource, age time.Duration) (problem, fix stri
 	return "", ""
 }
 
-// roundAge renders a duration the way a person says how long ago something
-// was.
+// roundAge renders a duration the way a person says how long ago something was.
 func roundAge(d time.Duration) string {
 	switch {
 	case d < time.Hour:
@@ -112,8 +104,7 @@ func roundAge(d time.Duration) string {
 	}
 }
 
-// auditFailedDownloads reads the last month of history for failures that
-// repeat, and for grabs Sonarr never heard of again.
+// auditFailedDownloads reads the last month of history for failures that repeat, and for grabs Sonarr never heard of again.
 func (r *registry) auditFailedDownloads(ctx context.Context, s *snapshot, limit int) (auditOut, error) {
 	since := time.Now().AddDate(0, 0, -failedDays)
 	res, err := r.client.GetHistorySince(ctx, sonarr.GetHistorySinceOptions{
@@ -202,8 +193,7 @@ func (r *registry) auditFailedDownloads(ctx context.Context, s *snapshot, limit 
 		})
 	}
 
-	// a grab is lost when nothing more was heard of its download: no import,
-	// no failure, and not in the queue - the download client dropped it, or
+	// a grab is lost when nothing more was heard of its download: no import, no failure, and not in the queue - the download client dropped it, or
 	// someone removed it there, and Sonarr stopped tracking it
 	cutoff := time.Now().Add(-lostGrabHours * time.Hour)
 	seen := map[string]bool{}

@@ -2,10 +2,8 @@ package tools
 
 import "strings"
 
-// Instructions is what this server tells a client that connects, after what
-// go-kt says for every server: the rules that hold between its tools, which
-// no one tool's description is the place for. Each is said only when a tool
-// it is about is registered, so a session with the read tools alone is told
+// Instructions is what this server tells a client that connects, after what go-kt says for every server: the rules that hold between its tools, which
+// no one tool's description is the place for. Each is said only when a tool it is about is registered, so a session with the read tools alone is told
 // nothing about deleting.
 func Instructions(opts Options) ([]string, error) {
 	described, err := Describe(opts)
@@ -13,11 +11,12 @@ func Instructions(opts Options) ([]string, error) {
 		return nil, err
 	}
 	has := map[string]bool{}
-	lists, deletes := false, false
+	lists, deletes, asks := false, false, false
 	for _, t := range described {
 		has[t.Name] = true
 		lists = lists || strings.HasSuffix(t.Name, "_list")
 		deletes = deletes || t.Kind == deleteTool.String()
+		asks = asks || t.Asks
 	}
 
 	out := []string{
@@ -29,6 +28,9 @@ func Instructions(opts Options) ([]string, error) {
 	}
 	if deletes {
 		out = append(out, "A tool that deletes a series or files changes nothing without confirm: true. Called without it, it answers would_delete: what a confirmed call would remove.")
+	}
+	if asks {
+		out = append(out, "Each call of a tool that changes or deletes asks the person first, and runs only on a yes; a call that only shows what it would do is not asked about. Say what a call will do before making it, and do not make it again after a no.")
 	}
 	if has["audit_all"] {
 		out = append(out, "To find what a library needs, start with audit_all: it counts what each audit finds, and each audit's findings name the tool that fixes them. An audit listed under failed could not run: its count is unknown, not zero.")

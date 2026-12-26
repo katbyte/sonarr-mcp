@@ -1,11 +1,3 @@
-# github.com/fsnotify/fsnotify v1.10.1
-## explicit; go 1.23
-github.com/fsnotify/fsnotify
-github.com/fsnotify/fsnotify/internal
-# github.com/go-viper/mapstructure/v2 v2.5.0
-## explicit; go 1.18
-github.com/go-viper/mapstructure/v2
-github.com/go-viper/mapstructure/v2/internal/errors
 # github.com/google/jsonschema-go v0.4.4
 ## explicit; go 1.23.0
 github.com/google/jsonschema-go/jsonschema
@@ -15,12 +7,13 @@ github.com/gookit/color
 # github.com/inconshreveable/mousetrap v1.1.0
 ## explicit; go 1.18
 github.com/inconshreveable/mousetrap
-# github.com/katbyte/go-kt v0.9.9
+# github.com/katbyte/go-kt v0.12.1
 ## explicit; go 1.27.0
 github.com/katbyte/go-kt/clog
 github.com/katbyte/go-kt/httpc
 github.com/katbyte/go-kt/httpd
 github.com/katbyte/go-kt/internal/addresses
+github.com/katbyte/go-kt/internal/logenv
 github.com/katbyte/go-kt/lock
 github.com/katbyte/go-kt/mcp/acctest
 github.com/katbyte/go-kt/mcp/registry
@@ -28,13 +21,15 @@ github.com/katbyte/go-kt/mcp/server
 github.com/katbyte/go-kt/outside
 github.com/katbyte/go-kt/parallel
 github.com/katbyte/go-kt/pointer
+github.com/katbyte/go-kt/settings
 github.com/katbyte/go-kt/test/env
 github.com/katbyte/go-kt/test/replayproxy
 github.com/katbyte/go-kt/test/services/arrserver
 github.com/katbyte/go-kt/test/services/newznab
 github.com/katbyte/go-kt/test/services/sabnzbd
+github.com/katbyte/go-kt/text
 github.com/katbyte/go-kt/version
-# github.com/katbyte/pandorest v0.17.0
+# github.com/katbyte/pandorest v0.21.1
 ## explicit; go 1.27.0
 github.com/katbyte/pandorest
 github.com/katbyte/pandorest/client
@@ -48,6 +43,7 @@ github.com/katbyte/pandorest/jsonrpc
 github.com/katbyte/pandorest/openapi
 github.com/katbyte/pandorest/proxmox
 github.com/katbyte/pandorest/shapes
+github.com/katbyte/pandorest/swagger
 github.com/katbyte/pandorest/sweep
 # github.com/modelcontextprotocol/go-sdk v1.9.1
 ## explicit; go 1.25.0
@@ -61,16 +57,6 @@ github.com/modelcontextprotocol/go-sdk/internal/xcontext
 github.com/modelcontextprotocol/go-sdk/jsonrpc
 github.com/modelcontextprotocol/go-sdk/mcp
 github.com/modelcontextprotocol/go-sdk/oauthex
-# github.com/pelletier/go-toml/v2 v2.4.3
-## explicit; go 1.21.0
-github.com/pelletier/go-toml/v2
-github.com/pelletier/go-toml/v2/internal/parserbridge
-github.com/pelletier/go-toml/v2/internal/tracker
-github.com/pelletier/go-toml/v2/unstable
-# github.com/sagikazarmark/locafero v0.12.0
-## explicit; go 1.23.0
-github.com/sagikazarmark/locafero
-github.com/sagikazarmark/locafero/internal/queue
 # github.com/segmentio/asm v1.2.1
 ## explicit; go 1.18
 github.com/segmentio/asm/ascii
@@ -90,32 +76,12 @@ github.com/segmentio/encoding/json
 # github.com/sirupsen/logrus v1.10.2
 ## explicit; go 1.23
 github.com/sirupsen/logrus
-# github.com/spf13/afero v1.16.1
-## explicit; go 1.26.0
-github.com/spf13/afero
-github.com/spf13/afero/internal/common
-github.com/spf13/afero/mem
-# github.com/spf13/cast v1.10.0
-## explicit; go 1.21.0
-github.com/spf13/cast
-github.com/spf13/cast/internal
 # github.com/spf13/cobra v1.10.2
 ## explicit; go 1.15
 github.com/spf13/cobra
 # github.com/spf13/pflag v1.1.0
 ## explicit; go 1.12
 github.com/spf13/pflag
-# github.com/spf13/viper v1.21.0
-## explicit; go 1.23.0
-github.com/spf13/viper
-github.com/spf13/viper/internal/encoding/dotenv
-github.com/spf13/viper/internal/encoding/json
-github.com/spf13/viper/internal/encoding/toml
-github.com/spf13/viper/internal/encoding/yaml
-github.com/spf13/viper/internal/features
-# github.com/subosito/gotenv v1.6.0
-## explicit; go 1.18
-github.com/subosito/gotenv
 # github.com/xo/terminfo v1.3.1
 ## explicit; go 1.25
 github.com/xo/terminfo
@@ -124,7 +90,6 @@ github.com/xo/terminfo
 github.com/yosida95/uritemplate/v3
 # go.yaml.in/yaml/v3 v3.0.6
 ## explicit; go 1.16
-go.yaml.in/yaml/v3
 # golang.org/x/oauth2 v0.38.0
 ## explicit; go 1.26.0
 golang.org/x/oauth2
@@ -139,12 +104,6 @@ golang.org/x/sys/unix
 golang.org/x/sys/windows
 # golang.org/x/text v0.45.0
 ## explicit; go 1.26.0
-golang.org/x/text/encoding
-golang.org/x/text/encoding/internal
-golang.org/x/text/encoding/internal/identifier
-golang.org/x/text/encoding/unicode
-golang.org/x/text/internal/utf8internal
-golang.org/x/text/runes
 golang.org/x/text/transform
 golang.org/x/text/unicode/norm
 # golang.org/x/time v0.16.0

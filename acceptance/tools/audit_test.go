@@ -14,13 +14,10 @@ import (
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 )
 
-// The audits against the library as seeded: each finds what its fixture
-// planted, and leaves the rest alone. These run first (the files sort
-// first), before any test changes the library; the ones that need a defect
-// the seed does not hold make it, and undo it.
+// The audits against the library as seeded: each finds what its fixture planted, and leaves the rest alone. These run first (the files sort first),
+// before any test changes the library; the ones that need a defect the seed does not hold make it, and undo it.
 
-// audit calls an audit and returns its answer, logging the findings so a
-// failing run shows what the audit did find.
+// audit calls an audit and returns its answer, logging the findings so a failing run shows what the audit did find.
 func audit(t *testing.T, name string, args map[string]any) map[string]any {
 	t.Helper()
 
@@ -56,8 +53,7 @@ func none(t *testing.T, out map[string]any, filter ...string) {
 func TestAuditMissingEpisodes(t *testing.T) {
 	out := audit(t, "audit_missing_episodes", nil)
 
-	// Firefly holds E01-E06 of fourteen: the rest of the season is missing,
-	// which is a gap, not a whole season
+	// Firefly holds E01-E06 of fourteen: the rest of the season is missing, which is a gap, not a whole season
 	f := only(t, out, "series", firefly.Title, "subject", "season 1")
 	if acctest.Str(f["problem"]) != "episodes missing" || !strings.Contains(acctest.Str(f["detail"]), "8 missing: S01E07") {
 		t.Errorf("Firefly = %v", f)
@@ -66,8 +62,7 @@ func TestAuditMissingEpisodes(t *testing.T) {
 	if bb := findings(t, out, "series", breakingBad.Title, "problem", "whole season missing"); len(bb) < 5 {
 		t.Errorf("Breaking Bad whole seasons missing = %d, want its 5 seasons: %v", len(bb), bb)
 	}
-	// Chernobyl is complete, and the specials of every series are
-	// unmonitored, so neither is missing anything
+	// Chernobyl is complete, and the specials of every series are unmonitored, so neither is missing anything
 	none(t, out, "series", chernobyl.Title)
 	none(t, out, "subject", "season 0")
 	if acctest.Num(t, out["total_findings"], "total_findings") != len(acctest.Rows(t, out["findings"], "findings")) {
@@ -168,8 +163,7 @@ func TestAuditMissingFolders(t *testing.T) {
 		t.Errorf("audit_missing_folders scanned %d series", n)
 	}
 
-	// a folder renamed to something no show goes by: the series has lost it,
-	// and nothing on disk says where it went
+	// a folder renamed to something no show goes by: the series has lost it, and nothing on disk says where it went
 	skipUnlessReady(t)
 	from := filepath.Join(tvDir(), chernobyl.Folder)
 	to := filepath.Join(tvDir(), "zzz-not-a-show")
@@ -198,8 +192,7 @@ func TestAuditNaming(t *testing.T) {
 	// Severance's are named to the format already
 	none(t, out, "series", severance.Title)
 
-	// with renaming off Sonarr's preview is empty whatever the names are, so
-	// the audit says renaming is off rather than that all is well
+	// with renaming off Sonarr's preview is empty whatever the names are, so the audit says renaming is off rather than that all is well
 	if err := setRenaming(false); err != nil {
 		t.Fatal(err)
 	}
@@ -243,8 +236,7 @@ func TestAuditMonitoring(t *testing.T) {
 	}
 	call(t, "series_edit", map[string]any{"series": severance.Title, "monitored": true})
 
-	// and a monitored series with every season turned off searches for
-	// nothing, which no other finding would say
+	// and a monitored series with every season turned off searches for nothing, which no other finding would say
 	var seasons []any
 	for _, s := range acctest.Rows(t, call(t, "series_get", map[string]any{"series": severance.Title})["seasons"], "seasons") {
 		if n := acctest.Num(t, s["season"], "season"); n > 0 {
@@ -329,8 +321,7 @@ func TestAuditProfiles(t *testing.T) {
 		t.Errorf("the tag that scopes an indexer = %v", scoped)
 	}
 
-	// the fix the findings name: take the tag off the indexer and delete it,
-	// and the audit has nothing more to say about it
+	// the fix the findings name: take the tag off the indexer and delete it, and the audit has nothing more to say about it
 	indexer.Tags = nil
 	if _, err := api.PutIndexerById(ctx, indexer.Id, indexer); err != nil {
 		t.Fatal(err)
@@ -365,17 +356,14 @@ func TestAuditLanguage(t *testing.T) {
 	// Cowboy Bebop is in its original Japanese
 	none(t, out, "series", cowboyBebop.Title)
 
-	// asked about Japanese instead, every English series is out of it; the
-	// untagged audio of the others is not taken as proof either way
+	// asked about Japanese instead, every English series is out of it; the untagged audio of the others is not taken as proof either way
 	jpn := audit(t, "audit_language", map[string]any{"series": cowboyBebop.Title, "language": "English"})
 	if len(findings(t, jpn, "problem", "no audio in the language")) != 2 {
 		t.Errorf("Cowboy Bebop against English = %v", jpn["findings"])
 	}
 
-	// every fixture file has a language on its audio track, so a file
-	// recorded in one language with nothing to say either way is the
-	// unit tests' business (TestAuditLanguageEdges); what the library can
-	// show is the fix: recorded French, the audio still English
+	// every fixture file has a language on its audio track, so a file recorded in one language with nothing to say either way is the unit tests'
+	// business (TestAuditLanguageEdges); what the library can show is the fix: recorded French, the audio still English
 	e01 := fireflyFile(t, 1)
 	t.Cleanup(func() { call(t, "file_edit", map[string]any{"file_ids": []any{e01}, "languages": []any{"English"}}) })
 	call(t, "file_edit", map[string]any{"file_ids": []any{e01}, "languages": []any{"French"}})
@@ -389,8 +377,7 @@ func TestAuditLanguage(t *testing.T) {
 }
 
 func TestAuditQualityMismatch(t *testing.T) {
-	// Sonarr read E04's quality from its 360p video, so nothing is mislabelled
-	// until someone records it as what its name says
+	// Sonarr read E04's quality from its 360p video, so nothing is mislabelled until someone records it as what its name says
 	before := audit(t, "audit_quality_mismatch", nil)
 	none(t, before, "series", firefly.Title)
 
@@ -404,8 +391,7 @@ func TestAuditQualityMismatch(t *testing.T) {
 		t.Errorf("E04 recorded as 1080p = %v", f)
 	}
 
-	// the other way round: an HD file recorded as SD, which Sonarr would
-	// keep trying to upgrade for ever
+	// the other way round: an HD file recorded as SD, which Sonarr would keep trying to upgrade for ever
 	e01 := fireflyFile(t, 1)
 	call(t, "file_edit", map[string]any{"file_ids": []any{e01}, "quality": "SDTV"})
 	t.Cleanup(func() { call(t, "file_edit", map[string]any{"file_ids": []any{e01}, "quality": "WEBDL-1080p"}) })
@@ -418,8 +404,7 @@ func TestAuditQualityMismatch(t *testing.T) {
 func TestAuditUntrackedAndMissingFiles(t *testing.T) {
 	skipUnlessReady(t)
 
-	// a file dropped into the series folder that Sonarr has not scanned, and
-	// one whose name says nothing about which episode it is
+	// a file dropped into the series folder that Sonarr has not scanned, and one whose name says nothing about which episode it is
 	season := filepath.Join(tvDir(), firefly.Folder, "Season 1")
 	dropped := filepath.Join(season, "Firefly.S01E07.Safe.1080p.WEB-DL.DD5.1.H.264-FAKE.mkv")
 	mystery := filepath.Join(season, "bonus footage.mkv")
@@ -463,8 +448,7 @@ func TestAuditUntrackedAndMissingFiles(t *testing.T) {
 		t.Errorf("the deleted file = %v", gone)
 	}
 
-	// the fix the finding names: import the file Sonarr was ready to take,
-	// and the audit stops reporting it
+	// the fix the finding names: import the file Sonarr was ready to take, and the audit stops reporting it
 	call(t, "import_apply", map[string]any{"files": []any{map[string]any{"path": "/tv/" + firefly.Folder + "/Season 1/" + filepath.Base(dropped)}}})
 	eventually(t, "audit_untracked_files", map[string]any{"series": firefly.Title}, "the imported file to leave the audit", func(out map[string]any) bool {
 		return len(findings(t, out, "subject", "Season 1/Firefly.S01E07")) == 0
@@ -477,8 +461,7 @@ func TestAuditUntrackedAndMissingFiles(t *testing.T) {
 		}
 	})
 
-	// a folder that is there and empty, which is not the same as a folder
-	// that has gone
+	// a folder that is there and empty, which is not the same as a folder that has gone
 	bebop := filepath.Join(tvDir(), cowboyBebop.Folder)
 	aside := filepath.Join(tvDir(), ".aside")
 	if err := os.Rename(filepath.Join(bebop, "Season 1"), aside); err != nil {
@@ -492,8 +475,7 @@ func TestAuditUntrackedAndMissingFiles(t *testing.T) {
 		t.Errorf("the empty folder = %v", empty)
 	}
 
-	// the whole library sees the same, and nothing more: the two left after
-	// the import above, and no other series
+	// the whole library sees the same, and nothing more: the two left after the import above, and no other series
 	all := audit(t, "audit_untracked_files", nil)
 	if n := len(findings(t, all, "series", firefly.Title)); n != 2 {
 		t.Errorf("library-wide untracked for Firefly = %d, want 2", n)
@@ -506,9 +488,8 @@ func TestAuditUntrackedAndMissingFiles(t *testing.T) {
 func TestAuditHealth(t *testing.T) {
 	out := audit(t, "audit_health", nil)
 
-	// the suite turns RSS off on its indexer, so nothing grabs behind a
-	// test's back, and Sonarr rightly calls that an error: with no indexer
-	// on RSS it grabs nothing new on its own. Nothing else is wrong
+	// the suite turns RSS off on its indexer, so nothing grabs behind a test's back, and Sonarr rightly calls that an error: with no indexer on RSS
+	// it grabs nothing new on its own. Nothing else is wrong
 	rss := only(t, out, "subject", "IndexerRssCheck")
 	if acctest.Str(rss["problem"]) != "health error" || !strings.HasPrefix(acctest.Str(rss["fix"]), "see https://wiki.servarr.com/") {
 		t.Errorf("the RSS check = %v", rss)
@@ -522,8 +503,7 @@ func TestAuditHealth(t *testing.T) {
 	}
 }
 
-// Every audit_all row is the count its own audit reports, so the overview
-// never names a number the worklist cannot reproduce.
+// Every audit_all row is the count its own audit reports, so the overview never names a number the worklist cannot reproduce.
 func TestAuditAll(t *testing.T) {
 	out := call(t, "audit_all", nil)
 
@@ -573,8 +553,7 @@ func fireflyFile(t *testing.T, episode int) int {
 	return acctest.Num(t, f["id"], "id")
 }
 
-// fireflyPath is where Sonarr records Firefly's file for an episode of
-// season 1.
+// fireflyPath is where Sonarr records Firefly's file for an episode of season 1.
 func fireflyPath(t *testing.T, episode int) string {
 	t.Helper()
 

@@ -2,19 +2,13 @@
 
 package sonarr_test
 
-// The read sweep: every GET operation in the definitions, called against the
-// running Sonarr with arguments resolved from the fixtures, and its answer
-// decoded (or its file read). The bespoke tests prove the shapes the tools
-// rely on field by field; the sweep proves the rest of the read surface
-// answers in its documented status with something in it, that nothing the
-// server sends is lost on the way into its model, and that it keeps
-// doing so as the definitions change: a GET the importer adds is swept on the
-// next run with nothing to write, and one that fails must be classified here.
+// The read sweep: every GET operation in the definitions, called against the running Sonarr with arguments resolved from the fixtures, and its answer
+// decoded (or its file read). The bespoke tests prove the shapes the tools rely on field by field; the sweep proves the rest of the read surface
+// answers in its documented status with something in it, that nothing the server sends is lost on the way into its model, and that it keeps doing so
+// as the definitions change: a GET the importer adds is swept on the next run with nothing to write, and one that fails must be classified here.
 //
-// The sweep itself is pandorest's (github.com/katbyte/pandorest/sweep); what
-// is here is this suite's fixtures and its cases. Every operation either
-// answers with something, or has a case that says why not. A case whose
-// operation starts answering fails the sweep, so a stale case is noticed and
+// The sweep itself is pandorest's (github.com/katbyte/pandorest/sweep); what is here is this suite's fixtures and its cases. Every operation either
+// answers with something, or has a case that says why not. A case whose operation starts answering fails the sweep, so a stale case is noticed and
 // removed, the way a stale importer workaround is.
 
 import (
@@ -32,8 +26,7 @@ import (
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 )
 
-// TestReadSweep calls every GET against the fixtures, with one of each thing
-// Sonarr lists by id made for it.
+// TestReadSweep calls every GET against the fixtures, with one of each thing Sonarr lists by id made for it.
 func TestReadSweep(t *testing.T) {
 	ctx := skipUnlessUp(t)
 
@@ -47,21 +40,18 @@ func TestReadSweep(t *testing.T) {
 			len(tasks), len(logs), len(metadata), e1.EpisodeFileId)
 	}
 	command := must(sc.RefreshMonitoredDownloadsAndWait(ctx, sonarr.RefreshMonitoredDownloadsCommand{}, commandWait))
-	// Sonarr runs its health checks on a schedule of its own, so the list is
-	// what the last run left: one is asked for now, so that what is swept is
+	// Sonarr runs its health checks on a schedule of its own, so the list is what the last run left: one is asked for now, so that what is swept is
 	// what Sonarr makes of itself at this moment
 	runCommand(ctx, t, "CheckHealth")
 	made := sweepResources(ctx, t)
-	// a series with a history: the downloads tests, which run first, leave
-	// the only history a seeded Sonarr has
+	// a series with a history: the downloads tests, which run first, leave the only history a seeded Sonarr has
 	recent := must(sc.GetHistory(ctx, sonarr.GetHistoryOptions{PageSize: new(1)})).Answer.Records
 	if len(recent) == 0 {
 		t.Fatal("the fixtures are incomplete: Sonarr has no history; the downloads tests make it, so run the whole suite")
 	}
 
 	id := func(n any) string { return fmt.Sprint(n) }
-	// a path parameter is resolved by the segments before it and its name,
-	// the most of them first, then by its name alone
+	// a path parameter is resolved by the segments before it and its name, the most of them first, then by its name alone
 	fixtures := map[string]string{
 		"autotagging/id":         id(made.autoTagging),
 		"calendar/id":            id(e1.Id),
@@ -99,9 +89,8 @@ func TestReadSweep(t *testing.T) {
 		"mediamanagement/id":     "1",
 		"naming/id":              "1",
 		"ui/id":                  "1",
-		// the settings sections that share their last segment with a list of
-		// providers (/config/indexer/{id} beside /indexer/{id}) are one
-		// resource each too, id 1, whatever the provider's id is
+		// the settings sections that share their last segment with a list of providers (/config/indexer/{id} beside /indexer/{id}) are one resource
+		// each too, id 1, whatever the provider's id is
 		"config/downloadclient/id": "1",
 		"config/importlist/id":     "1",
 		"config/indexer/id":        "1",
@@ -109,18 +98,15 @@ func TestReadSweep(t *testing.T) {
 
 	naming := must(sc.GetConfigNaming(ctx)).Answer
 	cases := map[string]sweep.Case{
-		// the examples are the formats given applied to a sample episode, and
-		// Sonarr throws on a format left out
+		// the examples are the formats given applied to a sample episode, and Sonarr throws on a format left out
 		"GetConfigNamingExamples": {Options: map[string]any{
 			"RenameEpisodes": true, "StandardEpisodeFormat": naming.StandardEpisodeFormat, "DailyEpisodeFormat": naming.DailyEpisodeFormat,
 			"AnimeEpisodeFormat": naming.AnimeEpisodeFormat, "SeriesFolderFormat": naming.SeriesFolderFormat,
 			"SeasonFolderFormat": naming.SeasonFolderFormat, "SpecialsFolderFormat": naming.SpecialsFolderFormat,
 			"MultiEpisodeStyle": naming.MultiEpisodeStyle,
 		}},
-		// episodes and files are listed for a series or by id, and a list of
-		// neither is refused
-		// the calendar is the days around today unless told, and nothing in
-		// the fixtures airs now: Firefly's first run aired late in 2002
+		// episodes and files are listed for a series or by id, and a list of neither is refused
+		// the calendar is the days around today unless told, and nothing in the fixtures airs now: Firefly's first run aired late in 2002
 		"GetCalendar":             {Options: map[string]any{"Start": "2002-09-01T00:00:00Z", "End": "2002-12-31T00:00:00Z", "Unmonitored": true}},
 		"GetEpisode":              {Options: map[string]any{"SeriesId": ff}},
 		"GetEpisodeFile":          {Options: map[string]any{"SeriesId": ff}},
@@ -131,8 +117,7 @@ func TestReadSweep(t *testing.T) {
 		"GetHistorySince":         {Options: map[string]any{"Date": "2000-01-01T00:00:00Z"}},
 		"GetManualImport":         {Options: map[string]any{"SeriesId": ff}},
 		"GetParse":                {Options: map[string]any{"Title": "Firefly.S01E07.Safe.720p.HDTV.x264-SDK"}},
-		// without an episode or a season, the release list is every indexer's
-		// RSS feed; an episode is the interactive search the tools use
+		// without an episode or a season, the release list is every indexer's RSS feed; an episode is the interactive search the tools use
 		"GetRelease": {Options: map[string]any{"EpisodeId": e7.Id}},
 		"GetRename": {
 			Options: map[string]any{"SeriesId": ff},
@@ -154,9 +139,8 @@ func TestReadSweep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Strict: a field Sonarr sends that its document does not declare is a
-	// failure, not a value the client drops without a word. A tool that reads
-	// a series and writes it back would otherwise lose it on the way.
+	// Strict: a field Sonarr sends that its document does not declare is a failure, not a value the client drops without a word. A tool that reads a
+	// series and writes it back would otherwise lose it on the way.
 	//
 	// Notes keep the shape of every answer heard, never its values, so the import can type the answers the document leaves untyped.
 	cfg, _ := config.Find(workarounds.Services, workarounds.Service)
@@ -178,8 +162,7 @@ type sweepMade struct {
 	customFormat, customFilter, autoTagging, releaseProfile, remotePathMapping, exclusion, importList, notification int
 }
 
-// sweepResources makes one of each resource Sonarr has none of by default,
-// each removed when the test ends.
+// sweepResources makes one of each resource Sonarr has none of by default, each removed when the test ends.
 func sweepResources(ctx context.Context, t *testing.T) sweepMade {
 	t.Helper()
 
@@ -230,8 +213,7 @@ func sweepResources(ctx context.Context, t *testing.T) sweepMade {
 
 	m.importList = newImportList(ctx, t, "SDK Sweep").Id
 
-	// a notification with no events is not tested when it is saved, so it
-	// can point anywhere
+	// a notification with no events is not tested when it is saved, so it can point anywhere
 	schemas := must(sc.GetNotificationSchema(ctx)).Answer
 	i := slices.IndexFunc(schemas, func(s sonarr.NotificationResource) bool { return s.Implementation == "Webhook" })
 	if i < 0 {

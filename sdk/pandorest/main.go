@@ -1,7 +1,5 @@
-// Command pandorest generates sdk/sonarr from the Sonarr API document
-// vendored under api-defs, with github.com/katbyte/pandorest: the document is
-// imported into definitions beside it, fixing what it gets wrong on the way
-// (see workarounds), and the client is written from those.
+// Command pandorest generates sdk/sonarr from the Sonarr API document vendored under api-defs, with github.com/katbyte/pandorest: the document is
+// imported into definitions beside it, fixing what it gets wrong on the way (see workarounds), and the client is written from those.
 //
 // It is run from the repository root, as the make targets do:
 //

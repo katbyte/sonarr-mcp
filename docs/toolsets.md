@@ -17,7 +17,7 @@ Every tool an assistant is given takes room it could use to think. So sonarr-mcp
 | `settings` | Set Sonarr up: its settings, indexers, download clients, notifications, import lists, profiles, formats and rules. | 54 (65) | 10,400 (11,900) |
 | `all` | Everything. | 127 (142) | 22,100 (24,300) |
 
-Counts include `core`. The figure in brackets is with `--enable-delete`.
+Counts include `core`, and are with `--enable-write`. Without it, only the tools that read load. The figure in brackets is with `--enable-delete` too.
 
 For day-to-day care of a library, use `curation`.
 
@@ -43,9 +43,10 @@ SONARR_TOOLSETS=core,queue,history  # core, and every queue_ and history_ tool
 `sonarr-mcp tools` prints what the current flags would load, by toolset. It needs no server.
 
 ```sh
-sonarr-mcp tools                    # what loads by default
-sonarr-mcp tools --toolsets all     # every tool
-sonarr-mcp tools --read-only -q     # names only
+sonarr-mcp tools                                 # what loads by default
+sonarr-mcp tools --toolsets all                  # every tool that only reads
+sonarr-mcp tools --toolsets all --enable-write   # and every tool that changes something
+sonarr-mcp tools -q                              # names only
 ```
 
 ## Narrowing further
@@ -56,7 +57,7 @@ sonarr-mcp tools --read-only -q     # names only
 - **Beside `--toolsets`,** an allow list adds its tools to the sets.
 - **A deny list** takes tools out of whatever else was asked for. That is how a set is narrowed.
 - **A pattern that matches no tool** stops the server starting, and is named. A typo cannot quietly hide a tool.
-- **Neither list** gets a tool past `--read-only`, or past the delete switch.
+- **Neither list** gets a tool past the write switch, or past the delete switch.
 
 ```sh
 SONARR_ALLOW_TOOLS=essential                                     # exactly those five

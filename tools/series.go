@@ -10,8 +10,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// seriesSummary is a series as a list reads it: enough to pick one out and
-// see how complete it is, never the whole SeriesResource (fifty fields, with
+// seriesSummary is a series as a list reads it: enough to pick one out and see how complete it is, never the whole SeriesResource (fifty fields, with
 // every season, image and alternate title).
 type seriesSummary struct {
 	ID             sonarr.SeriesID `json:"id"`
@@ -29,8 +28,7 @@ type seriesSummary struct {
 	Size           string          `json:"size_on_disk"`
 }
 
-// summariseSeries projects a series, naming its profile and tags from the
-// maps the caller read once.
+// summariseSeries projects a series, naming its profile and tags from the maps the caller read once.
 func summariseSeries(s *sonarr.SeriesResource, profiles map[sonarr.QualityProfileID]string, tags map[sonarr.TagID]string) seriesSummary {
 	out := seriesSummary{
 		ID: s.Id, Title: s.Title, Year: s.Year, Status: string(s.Status), Monitored: boolv(s.Monitored),
@@ -39,7 +37,7 @@ func summariseSeries(s *sonarr.SeriesResource, profiles map[sonarr.QualityProfil
 	}
 	if st := s.Statistics; st != nil {
 		out.EpisodesHave, out.EpisodesWanted, out.EpisodesTotal = st.EpisodeFileCount, st.EpisodeCount, st.TotalEpisodeCount
-		out.Size = humanSize(st.SizeOnDisk)
+		out.Size = HumanSize(st.SizeOnDisk)
 	}
 
 	return out
@@ -172,7 +170,7 @@ func registerSeriesTools(r *registry) {
 			row := seasonRow{Season: season.SeasonNumber, Monitored: boolv(season.Monitored)}
 			if st := season.Statistics; st != nil {
 				row.EpisodesHave, row.EpisodesWanted, row.EpisodesTotal = st.EpisodeFileCount, st.EpisodeCount, st.TotalEpisodeCount
-				row.Size, row.NextAiring = humanSize(st.SizeOnDisk), day(st.NextAiring.Time)
+				row.Size, row.NextAiring = HumanSize(st.SizeOnDisk), day(st.NextAiring.Time)
 			}
 			out.Seasons = append(out.Seasons, row)
 		}

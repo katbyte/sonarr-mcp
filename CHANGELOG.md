@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+### Breaking
+
+- **A plain `http` Sonarr is refused** unless it is on this machine, as the key would cross the network unprotected. `--allow-http` allows one.
+- **Only tools that read load, unless you say.** Add `--enable-write` to change anything; `--enable-delete` and `--ask` need it. `--read-only` is gone.
+- **Each setting has one name.** `SONARR_URL` and `SONARR_API_KEY` are no longer read; use `SONARR_SERVER` and `SONARR_TOKEN`.
+- **Only `~/.sonarr-mcp` is read.** A `.sonarr-mcp` in the folder it starts in is not; `--config` names another file.
+
+### Added
+
+- **`--ask` asks you before each change.** Each call of a tool that changes or deletes runs only on your yes at the client.
+- **The settings file takes the environment's names too,** such as `SONARR_ALLOW_TOOLS=`, beside `ALLOW_TOOLS=`.
+- **`--log` sets how much is logged,** as `LOG=` does in the settings file.
+- **`--allow-http-for` allows plain `http` for the servers it names,** and no other.
+
+### Changed
+
+- **A whole-library audit holds far less memory,** 394 MB at most where it was 695 MB, and takes a tenth less CPU.
+- **On go-kt v0.12.1 and pandorest v0.21.1.** The Go client comes out the same.
+
+### Fixed
+
+- **A mistyped settings line stops the start,** naming the file and the line's number, never what it holds, which may be a key.
+
 ## 0.5.0 (2026-12-20)
 
 The server holds far less memory, and a provider setting takes a choice by name. The licence is now AGPL-3.0.

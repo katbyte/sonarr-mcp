@@ -17,8 +17,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// The characters these tests hide in text, written by their numbers so that
-// this file holds none of them itself: a zero-width space, and the override
+// The characters these tests hide in text, written by their numbers so that this file holds none of them itself: a zero-width space, and the override
 // that shows what follows it backwards.
 const (
 	zeroWidth = "\u200b"
@@ -42,7 +41,7 @@ func TestAnswersCarryNothingHidden(t *testing.T) {
 		"statusMessages": []map[string]any{{"title": "Firefly.S01E01", "messages": []string{"No files" + zeroWidth + " found", strings.Repeat("a", answerLength+50)}}},
 	}))
 	f.answer(t, "GET /api/v3/importlist", []any{map[string]any{"id": 3, "name": "Other Sonarr", "implementation": "SonarrImport", "rootFolderPath": "/tv/Ani" + zeroWidth + "me", "fields": []any{map[string]any{"name": "baseUrl", "value": "http://other" + zeroWidth + ".example:8989"}}}})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	hides := func(s string) bool { return outside.Text(s, 0) != s }
 
@@ -110,7 +109,7 @@ func TestAnswersCarryNothingHidden(t *testing.T) {
 func TestEveryHandleIsAnAnswersField(t *testing.T) {
 	t.Parallel()
 
-	reg, err := described(Options{EnableDelete: true})
+	reg, err := described(Options{EnableWrite: true, EnableDelete: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +137,7 @@ func TestEveryHandleIsAnAnswersField(t *testing.T) {
 func TestEveryPlaceSonarrIsQuotedIsAnAnswersField(t *testing.T) {
 	t.Parallel()
 
-	reg, err := described(Options{EnableDelete: true})
+	reg, err := described(Options{EnableWrite: true, EnableDelete: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,13 +147,12 @@ func TestEveryPlaceSonarrIsQuotedIsAnAnswersField(t *testing.T) {
 	}
 }
 
-// What a client is told when it connects is about the tools it was given: a
-// session of read tools hears nothing of deleting, and every tool the words
+// What a client is told when it connects is about the tools it was given: a session of read tools hears nothing of deleting, and every tool the words
 // name is one the session has.
 func TestInstructionsFollowTheToolsRegistered(t *testing.T) {
 	t.Parallel()
 
-	read, err := Instructions(Options{ReadOnly: true, Toolsets: []string{"core"}})
+	read, err := Instructions(Options{Toolsets: []string{"core"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +160,7 @@ func TestInstructionsFollowTheToolsRegistered(t *testing.T) {
 		t.Errorf("the core read tools are told:\n%s", words)
 	}
 
-	all, err := Instructions(Options{EnableDelete: true, Toolsets: []string{"all"}})
+	all, err := Instructions(Options{EnableWrite: true, EnableDelete: true, Toolsets: []string{"all"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,19 +171,28 @@ func TestInstructionsFollowTheToolsRegistered(t *testing.T) {
 		}
 	}
 
-	withoutDelete, err := Instructions(Options{Toolsets: []string{"all"}})
+	withoutDelete, err := Instructions(Options{EnableWrite: true, Toolsets: []string{"all"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(strings.Join(withoutDelete, "\n"), "confirm") {
 		t.Error("deleting is spoken of with no delete tool registered")
 	}
+	if strings.Contains(words, "asks the person") {
+		t.Error("asking is spoken of with no tool that asks")
+	}
+
+	asking, err := Instructions(Options{EnableWrite: true, Ask: true, Toolsets: []string{"all"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if words := strings.Join(asking, "\n"); !strings.Contains(words, "asks the person first") || !strings.Contains(words, "after a no") {
+		t.Errorf("a session whose tools ask is told:\n%s", words)
+	}
 }
 
-// Sonarr says an indexer failed at the address it asked, with the API key it
-// keeps for that indexer on the end of it: in the problems of a test, which
-// are an answer, and in a save it refused. Neither hands a caller the key,
-// nor does a setting that is an address with a token on it.
+// Sonarr says an indexer failed at the address it asked, with the API key it keeps for that indexer on the end of it: in the problems of a test,
+// which are an answer, and in a save it refused. Neither hands a caller the key, nor does a setting that is an address with a token on it.
 func TestAStoredKeyIsNotQuotedBack(t *testing.T) {
 	t.Parallel()
 
@@ -204,7 +211,7 @@ func TestAStoredKeyIsNotQuotedBack(t *testing.T) {
 	f.mux.HandleFunc("POST /api/v3/notification", keeper(t, 4))
 	// Sonarr does not mark this one private, and it is a key all the same
 	f.answer(t, "GET /api/v3/importlist", []any{map[string]any{"id": 3, "name": "Other Sonarr", "implementation": "SonarrImport", "fields": []any{map[string]any{"name": "baseUrl", "value": "http://other.example:8989"}, map[string]any{"name": "apiKey", "value": key, "privacy": "normal"}}}})
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	if listed := mustCall(t, cs, "importlist_list", nil); strings.Contains(fmt.Sprint(listed), key) || !strings.Contains(fmt.Sprint(listed), "http://other.example:8989") {
 		t.Errorf("importlist_list = %v, want the other Sonarr's address and not its key", listed)
@@ -262,7 +269,7 @@ func TestSonarrsOwnWordsCarryNoStoredKey(t *testing.T) {
 		"errorMessage": "the download failed " + asked, "statusMessages": []map[string]any{{"title": "Firefly.S01E01", "messages": []string{"nothing came " + asked}}},
 	}))
 	f.answer(t, "GET /api/v3/manualimport", []any{map[string]any{"id": 1, "path": "/downloads/Firefly.S01E01.mkv", "size": 1, "rejections": []any{map[string]any{"reason": "Unable to look it up " + asked, "type": "permanent"}}}})
-	cs := session(t, f, Options{Toolsets: []string{"all"}})
+	cs := session(t, f, Options{EnableWrite: true, Toolsets: []string{"all"}})
 
 	for tool, args := range map[string]map[string]any{"server_health": nil, "log_list": nil, "logfile_read": nil, "queue_list": nil, "audit_health": nil, "import_scan": {"folder": "/downloads"}} {
 		said := fmt.Sprint(mustCall(t, cs, tool, args))
@@ -286,7 +293,7 @@ func TestWhatAnEditSaysChangedCarriesNoCredential(t *testing.T) {
 	// the fake answers the section as it was, so what is set does not hold
 	f.answer(t, "GET /api/v3/config/host", map[string]any{"id": 1, "port": 8989, "applicationUrl": "", "instanceName": "Sonarr", "authenticationMethod": "none"})
 	f.mux.HandleFunc("PUT /api/v3/config/host/1", keeper(t, 1))
-	cs := session(t, f, Options{})
+	cs := session(t, f, Options{EnableWrite: true})
 
 	set := map[string]any{"applicationUrl": "https://kt:" + key + "@tv.example/sonarr"}
 	would := mustCall(t, cs, "config_edit", map[string]any{"section": "host", "set": set})
@@ -323,11 +330,9 @@ func (tr *tracer) said() string {
 	return strings.Join(tr.lines, "\n")
 }
 
-// With SONARR_LOG=trace the client writes down every request and answer, and
-// none of it may carry a credential: not Sonarr's own key in the header, not
-// a provider's key, which is sent as the value of a setting named apiKey and
-// so sits under "value", not the host's password or the confirmation of it,
-// and not a key Sonarr sends back because it does not count it private.
+// With SONARR_LOG=trace the client writes down every request and answer, and none of it may carry a credential: not Sonarr's own key in the header,
+// not a provider's key, which is sent as the value of a setting named apiKey and so sits under "value", not the host's password or the confirmation
+// of it, and not a key Sonarr sends back because it does not count it private.
 func TestATraceShowsNoCredential(t *testing.T) {
 	t.Parallel()
 
@@ -354,7 +359,7 @@ func TestATraceShowsNoCredential(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv := newServer()
-	if _, err := RegisterAll(srv, sc, Options{Toolsets: []string{"all"}}); err != nil {
+	if _, err := RegisterAll(srv, sc, Options{EnableWrite: true, Toolsets: []string{"all"}}); err != nil {
 		t.Fatal(err)
 	}
 	cs := connect(t, srv)

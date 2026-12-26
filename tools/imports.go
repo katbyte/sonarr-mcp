@@ -29,7 +29,7 @@ type importCandidate struct {
 
 func projectCandidate(m *sonarr.ManualImportResource) importCandidate {
 	row := importCandidate{
-		Path: m.Path, Size: humanSize(m.Size), Quality: qualityName(m.Quality), Languages: languageNames(m.Languages),
+		Path: m.Path, Size: HumanSize(m.Size), Quality: qualityName(m.Quality), Languages: languageNames(m.Languages),
 		ReleaseGroup: m.ReleaseGroup,
 	}
 	if m.Series != nil && m.Series.Id > 0 {
@@ -56,14 +56,11 @@ func projectCandidate(m *sonarr.ManualImportResource) importCandidate {
 	return row
 }
 
-// scanFolder asks Sonarr what it makes of the video files in a folder that it
-// is not already tracking: the series and episodes it reads from each name,
-// the quality, and anything that would stop it importing the file.
+// scanFolder asks Sonarr what it makes of the video files in a folder that it is not already tracking: the series and episodes it reads from each
+// name, the quality, and anything that would stop it importing the file.
 //
-// Sonarr leaves out the files it tracks only when it recognises the folder as
-// a series' own; a season folder inside one is not, and it lists every file
-// there, tracked or not. So the tracked files of any series the folder is in
-// are left out here.
+// Sonarr leaves out the files it tracks only when it recognises the folder as a series' own; a season folder inside one is not, and it lists every
+// file there, tracked or not. So the tracked files of any series the folder is in are left out here.
 func (r *registry) scanFolder(ctx context.Context, folder string) ([]sonarr.ManualImportResource, error) {
 	res, err := r.client.GetManualImport(ctx, sonarr.GetManualImportOptions{Folder: folder, FilterExistingFiles: new(true)})
 	if err != nil {
@@ -242,8 +239,7 @@ func registerImportTools(r *registry) {
 		if err != nil {
 			return nil, out, err
 		}
-		// the command reports one outcome for every file, so each file's
-		// episodes are looked at to say which of them landed
+		// the command reports one outcome for every file, so each file's episodes are looked at to say which of them landed
 		for i, p := range plans {
 			eps, err := r.episodesOf(ctx, p.seriesID, nil, false)
 			if err != nil {
@@ -258,8 +254,7 @@ func registerImportTools(r *registry) {
 	})
 }
 
-// scanTarget is the folder an import scan looks in: the one given, or a
-// series' own.
+// scanTarget is the folder an import scan looks in: the one given, or a series' own.
 func (r *registry) scanTarget(ctx context.Context, folder, series string) (string, error) {
 	switch {
 	case folder != "" && series != "":

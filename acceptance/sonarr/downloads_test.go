@@ -2,12 +2,10 @@
 
 package sonarr_test
 
-// The downloads: an interactive search and a grab into the fake SABnzbd, the
-// queue as the download moves, its import, a failure and the blocklist entry
-// it leaves, releases pushed the way an RSS tool would and held back by a
-// delay profile, and the history of all of it. Every download is Breaking
-// Bad's, which only these tests touch, and each test leaves the episodes it
-// used as it found them, so the suite can run again on the same container.
+// The downloads: an interactive search and a grab into the fake SABnzbd, the queue as the download moves, its import, a failure and the blocklist
+// entry it leaves, releases pushed the way an RSS tool would and held back by a delay profile, and the history of all of it. Every download is
+// Breaking Bad's, which only these tests touch, and each test leaves the episodes it used as it found them, so the suite can run again on the same
+// container.
 
 import (
 	"context"
@@ -22,8 +20,7 @@ import (
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 )
 
-// approved searches for an episode's releases the way a person does, and
-// returns the one Sonarr approves, with everything it found.
+// approved searches for an episode's releases the way a person does, and returns the one Sonarr approves, with everything it found.
 func approved(ctx context.Context, t *testing.T, e *sonarr.EpisodeResource) (best sonarr.ReleaseResource, found []sonarr.ReleaseResource) {
 	t.Helper()
 
@@ -36,8 +33,7 @@ func approved(ctx context.Context, t *testing.T, e *sonarr.EpisodeResource) (bes
 	return found[i], found
 }
 
-// grab sends a release found by a search to the download client, and returns
-// the job the fake client received for it.
+// grab sends a release found by a search to the download client, and returns the job the fake client received for it.
 func grab(ctx context.Context, t *testing.T, r *sonarr.ReleaseResource) sabnzbd.Job {
 	t.Helper()
 
@@ -47,8 +43,7 @@ func grab(ctx context.Context, t *testing.T, r *sonarr.ReleaseResource) sabnzbd.
 	return sabJob(t, r.Title)
 }
 
-// sabJob is the fake client's job for a release: SABnzbd names it after the
-// NZB, which Sonarr names after the release.
+// sabJob is the fake client's job for a release: SABnzbd names it after the NZB, which Sonarr names after the release.
 func sabJob(t *testing.T, title string) sabnzbd.Job {
 	t.Helper()
 
@@ -61,20 +56,16 @@ func sabJob(t *testing.T, title string) sabnzbd.Job {
 	return job
 }
 
-// refreshDownloads has Sonarr read the download client now, rather than at
-// its next minute.
+// refreshDownloads has Sonarr read the download client now, rather than at its next minute.
 func refreshDownloads(ctx context.Context) {
 	must(sc.RefreshMonitoredDownloadsAndWait(ctx, sonarr.RefreshMonitoredDownloadsCommand{}, commandWait))
 }
 
-// downloadWait is how long a test waits for Sonarr to see what the fake
-// client did. It is usually a second or two, but a client Sonarr failed to
-// read is skipped for a minute (DownloadClientFactory.DownloadHandlingEnabled
-// leaves out a client in back-off), and a run has been seen to wait that out.
+// downloadWait is how long a test waits for Sonarr to see what the fake client did. It is usually a second or two, but a client Sonarr failed to read
+// is skipped for a minute (DownloadClientFactory.DownloadHandlingEnabled leaves out a client in back-off), and a run has been seen to wait that out.
 const downloadWait = 2 * time.Minute
 
-// waitQueued waits for Sonarr's queue to show a download in the state check
-// wants, having it read the client again between looks.
+// waitQueued waits for Sonarr's queue to show a download in the state check wants, having it read the client again between looks.
 func waitQueued(ctx context.Context, t *testing.T, downloadID string, check func(sonarr.QueueResource) bool) sonarr.QueueResource {
 	t.Helper()
 
@@ -119,8 +110,7 @@ func blocklisted(ctx context.Context, title string) (sonarr.BlocklistResource, b
 	return all[i], true
 }
 
-// A grab, downloading, then complete: the queue follows it, Sonarr imports
-// it, and the history has both. Marking the grab failed afterwards
+// A grab, downloading, then complete: the queue follows it, Sonarr imports it, and the history has both. Marking the grab failed afterwards
 // blocklists the release.
 func TestDownloadImport(t *testing.T) {
 	ctx := skipUnlessUp(t)
@@ -129,8 +119,7 @@ func TestDownloadImport(t *testing.T) {
 	bb := seriesIDs[breakingBad.Title]
 	e1 := episode(ctx, t, bb, 1)
 	best, found := approved(ctx, t, &e1)
-	// the profile wants 1080p: the 720p and 2160p releases are rejected, with
-	// Sonarr's reasons
+	// the profile wants 1080p: the 720p and 2160p releases are rejected, with Sonarr's reasons
 	if len(found) != 3 || !strings.Contains(best.Title, "1080p.WEB-DL") || best.Quality.Quality.Name != "WEBDL-1080p" ||
 		best.Protocol != sonarr.DownloadProtocolUsenet || best.Indexer != sdkIndexer || best.DownloadUrl == "" || !slices.Equal(best.EpisodeNumbers, []int{1}) {
 		t.Errorf("the search found %d releases, the approved one %+v", len(found), best)
@@ -184,9 +173,8 @@ func TestDownloadImport(t *testing.T) {
 	if len(grabbed) != 1 || grabbed[0].EpisodeId != e1.Id || grabbed[0].Data["indexer"] != sdkIndexer || grabbed[0].Series == nil {
 		t.Fatalf("the grab in the history = %+v", grabbed)
 	}
-	// the series history never carries the episode, asked to or not:
-	// HistoryRepository.GetBySeries joins the episodes but maps only the
-	// history rows, where Since and the paged history map both
+	// the series history never carries the episode, asked to or not: HistoryRepository.GetBySeries joins the episodes but maps only the history rows,
+	// where Since and the paged history map both
 	if grabbed[0].Episode != nil {
 		t.Errorf("GetHistorySeries includes the episode now: %+v", grabbed[0].Episode)
 	}
@@ -211,8 +199,7 @@ func TestDownloadImport(t *testing.T) {
 		t.Errorf("the imported download is still queued: %+v", q.Answer)
 	}
 
-	// a grab marked failed after the fact blocklists its release, and leaves
-	// the imported file alone
+	// a grab marked failed after the fact blocklists its release, and leaves the imported file alone
 	status(t, must(sc.PostHistoryFailedById(ctx, grabbed[0].Id)).HttpResponse, http.StatusOK)
 	if failed := historyOf(ctx, job.ID, sonarr.EpisodeHistoryEventTypeDownloadFailed); len(failed) != 1 || failed[0].Data["message"] != "Manually marked as failed" {
 		t.Errorf("the failure in the history = %+v", failed)
@@ -230,8 +217,7 @@ func TestDownloadImport(t *testing.T) {
 	}
 }
 
-// A download the client fails: Sonarr records the failure and blocklists the
-// release, which a search then rejects.
+// A download the client fails: Sonarr records the failure and blocklists the release, which a search then rejects.
 func TestDownloadFailure(t *testing.T) {
 	ctx := skipUnlessUp(t)
 
@@ -276,8 +262,7 @@ func TestDownloadFailure(t *testing.T) {
 	}
 }
 
-// Releases pushed the way an RSS tool pushes them take the automatic path,
-// where a delay profile holds them back; the queue lists them held, grabs
+// Releases pushed the way an RSS tool pushes them take the automatic path, where a delay profile holds them back; the queue lists them held, grabs
 // them on request, and removes what it grabbed.
 func TestDelayedDownloads(t *testing.T) {
 	ctx := skipUnlessUp(t)
@@ -304,8 +289,7 @@ func TestDelayedDownloads(t *testing.T) {
 			PublishDate: sonarr.Time{Time: time.Now().UTC()}, Size: best.Size,
 		}))
 		status(t, pushed.HttpResponse, http.StatusOK)
-		// what the release was taken for is in the Mapped fields: SeriesId and
-		// EpisodeId are what a grab can name to override that
+		// what the release was taken for is in the Mapped fields: SeriesId and EpisodeId are what a grab can name to override that
 		if len(pushed.Answer) != 1 || !boolValue(pushed.Answer[0].TemporarilyRejected) || boolValue(pushed.Answer[0].Approved) ||
 			pushed.Answer[0].MappedSeriesId != bb || len(pushed.Answer[0].MappedEpisodeInfo) != 1 || pushed.Answer[0].MappedEpisodeInfo[0].Id != e.Id {
 			t.Fatalf("PostReleasePush(%s) = %+v", best.Title, pushed.Answer)
@@ -327,8 +311,7 @@ func TestDelayedDownloads(t *testing.T) {
 		queued = append(queued, waitQueued(ctx, t, job.ID, func(q sonarr.QueueResource) bool { return q.Status == sonarr.QueueStatusQueued }))
 	}
 
-	// and removed from the client, blocklisted so that a push of the same
-	// release is not approved again, one or many
+	// and removed from the client, blocklisted so that a push of the same release is not approved again, one or many
 	remove := sonarr.DeleteQueueByIdOptions{RemoveFromClient: new(true), Blocklist: new(true), SkipRedownload: new(true)}
 	status(t, must(sc.DeleteQueueById(ctx, queued[0].Id, remove)).HttpResponse, http.StatusOK)
 	status(t, must(sc.DeleteQueueBulk(ctx, sonarr.QueueBulkResource{Ids: []int{queued[1].Id}}, sonarr.DeleteQueueBulkOptions(remove))).HttpResponse, http.StatusOK)

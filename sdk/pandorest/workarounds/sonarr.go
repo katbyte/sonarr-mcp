@@ -9,13 +9,10 @@ import (
 	"github.com/katbyte/pandorest/openapi"
 )
 
-// The Sonarr document is the one in the release's source tree,
-// src/Sonarr.Api.V3/openapi.json, which Swashbuckle writes from the
-// controllers. It describes the request side well and the answers poorly:
-// every operation is documented as a 200, and an action returning object or
-// IActionResult is documented as answering nothing. What follows was read off
-// the controllers (Sonarr.Api.V3, Sonarr.Http) and confirmed by the
-// SDK suite (acceptance/sonarr) against the same release.
+// The Sonarr document is the one in the release's source tree, src/Sonarr.Api.V3/openapi.json, which Swashbuckle writes from the controllers. It
+// describes the request side well and the answers poorly: every operation is documented as a 200, and an action returning object or IActionResult is
+// documented as answering nothing. What follows was read off the controllers (Sonarr.Api.V3, Sonarr.Http) and confirmed by the SDK suite
+// (acceptance/sonarr) against the same release.
 
 const sonarr = Service
 
@@ -100,9 +97,9 @@ var sonarrUndeclaredResponses = pandorest.UndeclaredAnswers(pandorest.About{
 	"GET /feed/v3/calendar/sonarr.ics":             pandorest.File("text/calendar"),
 })
 
-// sonarrUndeclaredWriteResponses says what the writes answer whose action returns object or IActionResult, which Swashbuckle documents as
-// nothing. Only answers a caller has a use for are declared: the updated records, the grabbed release, the imported series. The ones that
-// answer {} are left as they are.
+// sonarrUndeclaredWriteResponses says what the writes answer whose action returns object or IActionResult, which Swashbuckle documents as nothing.
+// Only answers a caller has a use for are declared: the updated records, the grabbed release, the imported series. The ones that answer {} are left
+// as they are.
 var sonarrUndeclaredWriteResponses = pandorest.UndeclaredAnswers(pandorest.About{
 	Name: "sonarr-undeclared-write-responses", Service: sonarr,
 	Bug: "writes whose action returns object or IActionResult are documented as answering nothing, though they answer the records they changed",
@@ -123,9 +120,9 @@ var sonarrUndeclaredWriteResponses = pandorest.UndeclaredAnswers(pandorest.About
 	"PUT /api/v3/qualitydefinition/update": pandorest.ListOf("QualityDefinitionResource"),
 })
 
-// sonarrCreatedAccepted corrects the success status of the operations that answer 201 Created or 202 Accepted rather than the 200
-// documented. The creates are RestController.Created and CreatedAtAction; the updates are RestController.Accepted, AcceptedAtAction and
-// the actions that return Accepted(value).
+// sonarrCreatedAccepted corrects the success status of the operations that answer 201 Created or 202 Accepted rather than the 200 documented. The
+// creates are RestController.Created and CreatedAtAction; the updates are RestController.Accepted, AcceptedAtAction and the actions that return
+// Accepted(value).
 var sonarrCreatedAccepted = pandorest.WrongStatus(pandorest.About{
 	Name: "sonarr-created-accepted", Service: sonarr,
 	Bug: "every operation is documented as answering 200, but the creates answer 201 Created and the updates 202 Accepted, with the same body",
@@ -236,12 +233,9 @@ func (sonarrCommandBody) Apply(spec *openapi.Spec) error {
 	return nil
 }
 
-// sonarrCommandResourceBody keeps a command's own fields when one is read
-// back. Like the body a command is started with (sonarrCommandBody), the
-// body a command is read back with is the command's own class, carrying the
-// fields that command reads - seriesId, seriesIds, files, importMode - none
-// of which the Command schema the document names has, so a model of that
-// schema drops them without a word.
+// sonarrCommandResourceBody keeps a command's own fields when one is read back. Like the body a command is started with (sonarrCommandBody), the body
+// a command is read back with is the command's own class, carrying the fields that command reads - seriesId, seriesIds, files, importMode - none of
+// which the Command schema the document names has, so a model of that schema drops them without a word.
 type sonarrCommandResourceBody struct{}
 
 func (sonarrCommandResourceBody) Name() string    { return "sonarr-command-resource-body" }
@@ -302,8 +296,8 @@ var sonarrTestResults = pandorest.DeclaredSchemas(pandorest.About{
 	},
 })
 
-// sonarrTestAllResults says what testing every provider of a kind answers: the result for each, as a 200 when all pass and a 400 when any
-// fails. The providers are the ones ProviderControllerBase serves.
+// sonarrTestAllResults says what testing every provider of a kind answers: the result for each, as a 200 when all pass and a 400 when any fails. The
+// providers are the ones ProviderControllerBase serves.
 var sonarrTestAllResults = pandorest.AlsoAnswers(pandorest.About{
 	Name: "sonarr-test-all-results", Service: sonarr,
 	Bug: "POST .../testall is documented as answering nothing, but answers each provider's result, with 400 instead of 200 when any provider fails",
@@ -319,8 +313,8 @@ var sonarrTestAllResults = pandorest.AlsoAnswers(pandorest.About{
 var testAllAnswers = map[int]pandorest.Answer{http.StatusOK: pandorest.ListOf(testAllResult), http.StatusBadRequest: pandorest.ListOf(testAllResult)}
 
 // sonarrBulkUpdateLists says what the bulk updates answer: every resource they changed, not the one resource documented. They are
-// ProviderControllerBase.UpdateProvider for the providers, and CustomFormatController.Update, each declared as ActionResult<TResource> and
-// answering Accepted(the list it updated).
+// ProviderControllerBase.UpdateProvider for the providers, and CustomFormatController.Update, each declared as ActionResult<TResource> and answering
+// Accepted(the list it updated).
 var sonarrBulkUpdateLists = pandorest.WrongAnswers(pandorest.About{
 	Name: "sonarr-bulk-update-lists", Service: sonarr,
 	Bug: "the bulk updates (PUT .../bulk) are documented as answering one resource, but answer the list of every resource they changed, which one resource cannot decode",
@@ -331,8 +325,8 @@ var sonarrBulkUpdateLists = pandorest.WrongAnswers(pandorest.About{
 	"PUT /api/v3/indexer/bulk":        pandorest.ListDeclaredAsOne("IndexerResource"),
 })
 
-// sonarrAirDays marks the air dates the document declares as plain text as the days they are: an episode's, and the one a release title
-// names for a daily show, each written "2026-09-19" (Episode.AIR_DATE_FORMAT).
+// sonarrAirDays marks the air dates the document declares as plain text as the days they are: an episode's, and the one a release title names for a
+// daily show, each written "2026-09-19" (Episode.AIR_DATE_FORMAT).
 var sonarrAirDays = pandorest.UndeclaredDays(pandorest.About{
 	Name: "sonarr-air-days", Service: sonarr,
 	Bug: "airDate is declared as plain text, though it is always a day written 2006-01-02, so nothing marks it as a date",

@@ -2,13 +2,10 @@
 
 package sonarr_test
 
-// The providers - indexers, download clients, notifications, metadata and
-// import lists - each created from Sonarr's own schema, read, updated,
-// tested one at a time and all together, asked for one of its actions,
-// updated and deleted in bulk where Sonarr has that. Every one points at
-// something this suite runs or at Sonarr itself, so a create's validation
-// (Sonarr tests a provider before it saves an enabled one) passes on its own
-// merits and nothing reaches the network.
+// The providers - indexers, download clients, notifications, metadata and import lists - each created from Sonarr's own schema, read, updated, tested
+// one at a time and all together, asked for one of its actions, updated and deleted in bulk where Sonarr has that. Every one points at something this
+// suite runs or at Sonarr itself, so a create's validation (Sonarr tests a provider before it saves an enabled one) passes on its own merits and
+// nothing reaches the network.
 
 import (
 	"context"
@@ -29,8 +26,7 @@ import (
 	"github.com/katbyte/sonarr-mcp/sdk/sonarr"
 )
 
-// bodyOf reads an answer the SDK leaves undecoded (an action's free-form
-// JSON), which the client has buffered.
+// bodyOf reads an answer the SDK leaves undecoded (an action's free-form JSON), which the client has buffered.
 func bodyOf(t *testing.T, resp *http.Response) string {
 	t.Helper()
 
@@ -74,8 +70,7 @@ func TestIndexers(t *testing.T) {
 	if idx.Id == 0 || idx.Implementation != "Newznab" || idx.Protocol != sonarr.DownloadProtocolUsenet || fieldValue(idx.Fields, "baseUrl") != indexer.URL() {
 		t.Fatalf("PostIndexer = %+v", idx)
 	}
-	// Sonarr never answers a stored key: the SDK has to send back what it
-	// read, and Sonarr keeps the key it has
+	// Sonarr never answers a stored key: the SDK has to send back what it read, and Sonarr keeps the key it has
 	if key := fieldValue(idx.Fields, "apiKey"); key == testenv.FakeKey {
 		t.Error("the indexer's API key came back in the clear")
 	}
@@ -104,8 +99,7 @@ func TestIndexers(t *testing.T) {
 		t.Errorf("PostIndexerActionByName(newznabCategories) = %s", body)
 	}
 
-	// an indexer that fails its test fails the whole test-all: a 400 with
-	// every result, which the SDK decodes as an answer, not an error
+	// an indexer that fails its test fails the whole test-all: a 400 with every result, which the SDK decodes as an answer, not an error
 	indexer.SetFailure(newznab.Failure{Status: http.StatusServiceUnavailable})
 	failing := must(sc.PostIndexerTestAll(ctx))
 	indexer.SetFailure(newznab.Failure{})
@@ -114,8 +108,7 @@ func TestIndexers(t *testing.T) {
 	if i < 0 || failing.Answer[i].IsValid || len(failing.Answer[i].ValidationFailures) == 0 || failing.Answer[i].ValidationFailures[0].ErrorMessage == "" {
 		t.Errorf("PostIndexerTestAll against a failing indexer = %+v", failing.Answer)
 	}
-	// the failed test also held every indexer back from searches, until a
-	// test passes again: IndexerFactory.Test records either way
+	// the failed test also held every indexer back from searches, until a test passes again: IndexerFactory.Test records either way
 	allValid(t, "PostIndexerTestAll once the indexer answers again", must(sc.PostIndexerTestAll(ctx)).Answer, idx.Id, indexerID)
 
 	// the bulk update answers every indexer it changed
@@ -186,8 +179,7 @@ func TestDownloadClients(t *testing.T) {
 	gone(t, "GetDownloadClientById after the bulk delete", err)
 }
 
-// webhooks is a receiver for Sonarr's webhook notifications, on this machine
-// where the container can reach it.
+// webhooks is a receiver for Sonarr's webhook notifications, on this machine where the container can reach it.
 type webhooks struct {
 	url string
 
@@ -252,8 +244,7 @@ func TestNotifications(t *testing.T) {
 	n.Name, n.OnGrab, n.OnDownload, n.OnHealthIssue = "SDK Webhook", new(true), new(true), new(false)
 	n.Fields = fields(n.Fields, map[string]any{"url": hooks.url, "method": 1})
 
-	// an enabled notification is tested before it is saved: Sonarr sends it
-	// a test event
+	// an enabled notification is tested before it is saved: Sonarr sends it a test event
 	res := must(sc.PostNotification(ctx, n))
 	status(t, res.HttpResponse, http.StatusCreated)
 	created := must(res.Record())
@@ -343,11 +334,8 @@ func TestMetadata(t *testing.T) {
 	gone(t, "GetMetadataById", err)
 }
 
-// newImportList adds a Sonarr list pointed at this same Sonarr, over
-// localhost inside the container: the one kind that lists series without
-// reaching a service on the internet. It adds nothing automatically, so it
-// never adds this Sonarr's series to itself, and is removed when the test
-// ends.
+// newImportList adds a Sonarr list pointed at this same Sonarr, over localhost inside the container: the one kind that lists series without reaching
+// a service on the internet. It adds nothing automatically, so it never adds this Sonarr's series to itself, and is removed when the test ends.
 func newImportList(ctx context.Context, t *testing.T, name string) sonarr.ImportListResource {
 	t.Helper()
 
@@ -387,16 +375,14 @@ func TestImportLists(t *testing.T) {
 	upd := must(sc.PutImportListById(ctx, list.Id, list))
 	status(t, upd.HttpResponse, http.StatusAccepted)
 	status(t, must(sc.PostImportListTest(ctx, must(upd.Record()))).HttpResponse, http.StatusOK)
-	// testing all tests the lists that add series automatically, which this
-	// one (left off, so it never adds this Sonarr's series to itself) is not
+	// testing all tests the lists that add series automatically, which this one (left off, so it never adds this Sonarr's series to itself) is not
 	all := must(sc.PostImportListTestAll(ctx))
 	status(t, all.HttpResponse, http.StatusOK)
 	if slices.ContainsFunc(all.Answer, func(r sonarr.ProviderTestAllResult) bool { return r.Id == list.Id }) {
 		t.Errorf("PostImportListTestAll tested a list that adds nothing: %+v", all.Answer)
 	}
 
-	// the list's own action: the quality profiles of the Sonarr it reads,
-	// which is this one
+	// the list's own action: the quality profiles of the Sonarr it reads, which is this one
 	action := must(sc.PostImportListActionByName(ctx, "getProfiles", must(upd.Record())))
 	if body := bodyOf(t, action.HttpResponse); !strings.Contains(body, profileName) {
 		t.Errorf("PostImportListActionByName(getProfiles) = %s", body)

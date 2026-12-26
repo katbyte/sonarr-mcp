@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path"
@@ -58,8 +59,7 @@ func shortText(s string, n int) string {
 	return s[:cut] + "…"
 }
 
-// lookup asks Sonarr (and through it SkyHook, TheTVDB's front) for the shows a
-// term could mean.
+// lookup asks Sonarr (and through it SkyHook, TheTVDB's front) for the shows a term could mean.
 func (r *registry) lookup(ctx context.Context, term string) ([]sonarr.SeriesResource, error) {
 	res, err := r.client.GetSeriesLookup(ctx, strings.TrimSpace(term))
 	if err != nil {
@@ -72,15 +72,11 @@ func (r *registry) lookup(ctx context.Context, term string) ([]sonarr.SeriesReso
 // folderYear reads the "(2002)" a folder or name ends with.
 var folderYear = regexp.MustCompile(`^(.*?)\s*[\(\[]((?:19|20)\d\d)[\)\]]\s*$`)
 
-// pickLookup chooses the one show a term means from a lookup's answer: the
-// tvdb id asked for, or the one whose title (and year, when the term carries
-// one) matches exactly. Anything else is ambiguous and the caller lists the
-// candidates.
+// pickLookup chooses the one show a term means from a lookup's answer: the tvdb id asked for, or the one whose title (and year, when the term carries
+// one) matches exactly. Anything else is ambiguous and the caller lists the candidates.
 //
-// TheTVDB tells same-named shows apart with a suffix - "The Office" is the
-// 2001 show and "The Office (US)" the 2005 one - so a term matches a title
-// with or without its suffix, and "The Office" is ambiguous rather than
-// quietly the first of them; "The Office (US)" names one.
+// TheTVDB tells same-named shows apart with a suffix - "The Office" is the 2001 show and "The Office (US)" the 2005 one - so a term matches a title
+// with or without its suffix, and "The Office" is ambiguous rather than quietly the first of them; "The Office (US)" names one.
 func pickLookup(term string, found []sonarr.SeriesResource) (*sonarr.SeriesResource, bool) {
 	if m := providerRef.FindStringSubmatch(term); len(m) == 3 && strings.EqualFold(m[1], "tvdb") {
 		for i := range found {
@@ -113,12 +109,10 @@ func pickLookup(term string, found []sonarr.SeriesResource) (*sonarr.SeriesResou
 	return nil, false
 }
 
-// titleSuffix is the "(US)" or "(2005)" TheTVDB adds to tell a title from
-// another show's.
+// titleSuffix is the "(US)" or "(2005)" TheTVDB adds to tell a title from another show's.
 var titleSuffix = regexp.MustCompile(`\s*\([^)]*\)\s*$`)
 
-// mostUsedProfile is the quality profile most of the library is on, which is
-// the right guess for a show added without naming one.
+// mostUsedProfile is the quality profile most of the library is on, which is the right guess for a show added without naming one.
 func (r *registry) mostUsedProfile(ctx context.Context) (*sonarr.QualityProfileResource, error) {
 	series, err := r.allSeries(ctx)
 	if err != nil {
@@ -191,6 +185,23 @@ func parseNewItems(s string) (sonarr.NewItemMonitorTypes, error) {
 	}
 
 	return "", fmt.Errorf("monitor_new_items must be all or none, got %q", s)
+}
+
+// seriesDeleteAsked tells a person asked about a series_delete call (--ask) whether the files go too.
+func seriesDeleteAsked(_ context.Context, call mcpregistry.AskedCall) (mcpregistry.AskedCall, error) {
+	var in struct {
+		DeleteFiles bool `json:"delete_files"`
+	}
+	if err := json.Unmarshal(call.Arguments, &in); err != nil {
+		return call, err
+	}
+
+	call.Risk = "The files stay on disk."
+	if in.DeleteFiles {
+		call.Risk = "It deletes the folder and every file in it."
+	}
+
+	return call, nil
 }
 
 func registerSeriesWriteTools(r *registry) {
@@ -300,12 +311,9 @@ func registerSeriesWriteTools(r *registry) {
 		}
 		r.seriesCache().invalidate()
 
-		// Sonarr answers at once and reads the show's episodes after, and
-		// only then sets what the add asked to be monitored, over whatever
-		// was changed in between: a season monitored a moment after adding is
-		// unmonitored again when it gets there. It keeps the add's choices
-		// on the series until it has, so the series is watched until they
-		// are gone
+		// Sonarr answers at once and reads the show's episodes after, and only then sets what the add asked to be monitored, over whatever was
+		// changed in between: a season monitored a moment after adding is unmonitored again when it gets there. It keeps the add's choices on the
+		// series until it has, so the series is watched until they are gone
 		var added *sonarr.SeriesResource
 		for deadline := time.Now().Add(mcpregistry.WaitFor(in.Wait, commandWait)); ; {
 			now, readErr := client.GetSeriesById(ctx, res.Answer.Id)
@@ -356,8 +364,7 @@ func registerSeriesWriteTools(r *registry) {
 			return nil, editOut{}, err
 		}
 
-		// another edit of this series in the same turn waits its turn, and a
-		// tag made on the way is made once
+		// another edit of this series in the same turn waits its turn, and a tag made on the way is made once
 		things := []lock.Thing{seriesLock(s.Id)}
 		if len(in.AddTags) > 0 {
 			things = append(things, lock.String(tagsLock))
@@ -365,9 +372,8 @@ func registerSeriesWriteTools(r *registry) {
 		unlock := r.locking().By(things...)
 		defer unlock()
 
-		// the index holds a series without its statistics' latest word, and
-		// another edit may have just changed it, so the record to write back
-		// is read fresh, once the series is this call's alone
+		// the index holds a series without its statistics' latest word, and another edit may have just changed it, so the record to write back is
+		// read fresh, once the series is this call's alone
 		cur, err := client.GetSeriesById(ctx, s.Id)
 		if err != nil {
 			return nil, editOut{}, err
@@ -486,8 +492,7 @@ func registerSeriesWriteTools(r *registry) {
 			return nil, deleteOut{}, err
 		}
 
-		// an edit of this series in the same turn finishes first, rather than
-		// writing back a series that has just gone
+		// an edit of this series in the same turn finishes first, rather than writing back a series that has just gone
 		unlock := r.locking().By(seriesLock(s.Id))
 		defer unlock()
 
@@ -496,7 +501,7 @@ func registerSeriesWriteTools(r *registry) {
 		if in.DeleteFiles {
 			out.Files = "the folder " + s.Path + " and everything in it"
 			if st := s.Statistics; st != nil {
-				out.Files += fmt.Sprintf(": %s, %s", countOf(st.EpisodeFileCount, "episode file"), humanSize(st.SizeOnDisk))
+				out.Files += fmt.Sprintf(": %s, %s", countOf(st.EpisodeFileCount, "episode file"), HumanSize(st.SizeOnDisk))
 			}
 		}
 		if !in.Confirm {
@@ -609,8 +614,7 @@ func registerSeriesWriteTools(r *registry) {
 		if err != nil {
 			return nil, renameOut{}, err
 		}
-		// with renaming off, Sonarr's plan is empty whatever the names are,
-		// which would read as "nothing to rename" when it means "will not"
+		// with renaming off, Sonarr's plan is empty whatever the names are, which would read as "nothing to rename" when it means "will not"
 		if on, err := r.renaming(ctx); err != nil {
 			return nil, renameOut{}, err
 		} else if !on {
@@ -708,8 +712,7 @@ func registerSeriesWriteTools(r *registry) {
 			}
 			show, ok := pickLookup(term, found)
 			if !ok && len(found) > 0 && term == u.Name && folderYear.FindStringSubmatch(u.Name) == nil {
-				// a folder without a year names the first show when that one
-				// alone has the title
+				// a folder without a year names the first show when that one alone has the title
 				show, ok = pickLookup(u.Name+" ("+strconv.Itoa(found[0].Year)+")", found[:1])
 			}
 			row := importRow{Folder: u.Name}
@@ -764,8 +767,7 @@ func registerSeriesWriteTools(r *registry) {
 	})
 }
 
-// addProfile is the profile a show is added with: the one named, or the one
-// most of the library is on.
+// addProfile is the profile a show is added with: the one named, or the one most of the library is on.
 func (r *registry) addProfile(ctx context.Context, ref string) (*sonarr.QualityProfileResource, error) {
 	if ref != "" {
 		return r.resolveProfile(ctx, ref)

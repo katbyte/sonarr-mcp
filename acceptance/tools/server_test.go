@@ -10,8 +10,7 @@ import (
 	"github.com/katbyte/go-kt/version"
 )
 
-// server_info names the Sonarr it reached and the build answering, and counts
-// the library the seed built.
+// server_info names the Sonarr it reached and the build answering, and counts the library the seed built.
 func TestServerInfo(t *testing.T) {
 	out := call(t, "server_info", nil)
 
@@ -32,9 +31,8 @@ func TestServerInfo(t *testing.T) {
 func TestServerHealth(t *testing.T) {
 	out := call(t, "server_health", nil)
 
-	// errors first; the only one a seeded Sonarr has is the RSS check the
-	// suite's indexer setup causes (see TestAuditHealth), and it warns that
-	// any host may reach it
+	// errors first; the only one a seeded Sonarr has is the RSS check the suite's indexer setup causes (see TestAuditHealth), and it warns that any
+	// host may reach it
 	checks := acctest.Rows(t, out["checks"], "checks")
 	for i, c := range checks {
 		if acctest.Str(c["level"]) == "error" && acctest.Str(c["source"]) != "IndexerRssCheck" {
@@ -91,8 +89,7 @@ func TestTasks(t *testing.T) {
 		t.Errorf("Check Health is not among the commands: %v", cmds)
 	}
 
-	// and it is followed by the id the tool that ran it answered, rather than
-	// looked for among Sonarr's own housekeeping
+	// and it is followed by the id the tool that ran it answered, rather than looked for among Sonarr's own housekeeping
 	one := call(t, "command_list", map[string]any{"command_id": ran})
 	if rows := acctest.Rows(t, one["commands"], "commands"); len(rows) != 1 || acctest.NumOr0(rows[0]["command_id"]) != ran || acctest.Str(rows[0]["status"]) != "completed" {
 		t.Errorf("command %d by its id = %v", ran, one)
@@ -117,8 +114,7 @@ func TestLogList(t *testing.T) {
 			t.Errorf("not newest first at %d", i)
 		}
 	}
-	// the next page starts where this one said. Sonarr goes on logging, so
-	// which entries it holds is not held to the first page's
+	// the next page starts where this one said. Sonarr goes on logging, so which entries it holds is not held to the first page's
 	if total := acctest.Num(t, out["total"], "total"); total > 5 {
 		next := call(t, "log_list", map[string]any{"level": "info", "limit": 5, "offset": acctest.Num(t, out["next_offset"], "next_offset")})
 		if acctest.Num(t, out["next_offset"], "next_offset") != 5 || acctest.Num(t, next["offset"], "offset") != 5 || len(acctest.Rows(t, next["entries"], "entries")) == 0 {
