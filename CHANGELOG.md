@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Signed releases**, each with a record of how it was built. `gh attestation verify` checks a download.
+
+### Changed
+
+- **A release needs a signed tag.** One made without `git tag -s` stops before anything is built.
+
 ## 0.6.0 (2026-12-26)
 
 A session only reads unless you enable writes, and can ask you before each change. Settings are read as go-kt's other servers read theirs.

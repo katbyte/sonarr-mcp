@@ -21,4 +21,5 @@ How the tests work is in [docs/development.md](docs/development.md).
 
 - **Changes collect under "Unreleased"** in `CHANGELOG.md` as they land.
 - **A version is tagged when a batch is worth upgrading for,** not for each change.
+- **The tag must be signed** (`git tag -s`); the release refuses one that is not.
 - **Breaking changes are grouped.** They ship together in one release, rather than one in each.

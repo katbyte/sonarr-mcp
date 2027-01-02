@@ -15,6 +15,13 @@ Lets a model find what has gone wrong in a [Sonarr](https://sonarr.tv) library, 
 
 Take a binary from [the releases](https://github.com/katbyte/sonarr-mcp/releases), run the image `ghcr.io/katbyte/sonarr-mcp`, or `go install github.com/katbyte/sonarr-mcp@latest`. It is written for Sonarr 4.0.20.
 
+Every release is signed with cosign and carries a record of how it was built. To check a download, or the image:
+
+```bash
+gh attestation verify sonarr-mcp_*_linux_amd64.tar.gz --repo katbyte/sonarr-mcp
+gh attestation verify oci://ghcr.io/katbyte/sonarr-mcp:latest --repo katbyte/sonarr-mcp
+```
+
 ## Quick start
 
 The key is in Sonarr under Settings, General, Security.
